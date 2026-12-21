@@ -10,7 +10,8 @@ import { seedStarterBoard } from './starter.ts';
 import { appendOps, clearBoard, loadBoard, saveReplicaId } from './store.ts';
 import { Avatar } from './ui.tsx';
 
-type Loaded = { replica: Replica; view: BoardView };
+/** `saved` counts ops whose IndexedDB write has completed, so the count on screen never runs ahead of the disk. */
+type Loaded = { replica: Replica; view: BoardView; saved: number };
 
 const TIP_KEY = 'twinboard:tip-offline';
 
@@ -36,7 +37,7 @@ export function BoardPage({ board }: { board: string }) {
   useEffect(() => {
     let live = true;
     openLocalBoard(board).then(
-      (replica) => live && setLoaded({ replica, view: boardView(replica.state()) }),
+      (replica) => live && setLoaded({ replica, view: boardView(replica.state()), saved: replica.ops().length }),
       (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
     );
     return () => {
@@ -50,15 +51,18 @@ export function BoardPage({ board }: { board: string }) {
 
   function onAction(action: BoardAction) {
     const op = applyAction(replica, view, action);
-    setLoaded({ replica, view: boardView(replica.state()) });
-    appendOps(board, [op]).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    setLoaded((l) => l && { ...l, view: boardView(replica.state()) });
+    appendOps(board, [op]).then(
+      () => setLoaded((l) => (l?.replica === replica ? { ...l, saved: l.saved + 1 } : l)),
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
   }
 
   async function reset() {
     if (!window.confirm(t.page.confirmReset)) return;
     await clearBoard(board);
     const fresh = await openLocalBoard(board);
-    setLoaded({ replica: fresh, view: boardView(fresh.state()) });
+    setLoaded({ replica: fresh, view: boardView(fresh.state()), saved: fresh.ops().length });
   }
 
   return (
@@ -71,7 +75,7 @@ export function BoardPage({ board }: { board: string }) {
           ))}
         </span>
         <span className="spacer" />
-        <span className="saved">{t.page.saved(replica.ops().length)}</span>
+        <span className="saved">{t.page.saved(loaded.saved)}</span>
         <button type="button" className="btn glass" onClick={() => void reset()}>
           {t.page.startOver}
         </button>
