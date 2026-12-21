@@ -11,3 +11,7 @@ export { addLabel, boardView, cardView, comment, createBoard, createCard, create
 export type { BoardView, CardView, ColumnView, NewCard, Position } from './board.ts';
 export { conflictsWith, explain, RULE_TITLES } from './explain.ts';
 export type { MergeReason, ReplicaName, RuleName } from './explain.ts';
+export { planReconnect, statesAt } from './merge.ts';
+export type { Side, Transfer } from './merge.ts';
+export { SCENARIO_REPLICAS, seededScenario } from './scenario.ts';
+export type { Scenario } from './scenario.ts';
