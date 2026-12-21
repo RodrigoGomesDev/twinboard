@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { coverOf, labelColor } from './colors.ts';
+import { hasCover, labelColor, LABELS } from './colors.ts';
 
 describe('label colors', () => {
-  it('keeps fixed colors for the built-in labels', () => {
+  it('keeps fixed, distinct colors for the labels the editor offers', () => {
     expect(labelColor('bug')).toBe('red');
     expect(labelColor('blocked')).toBe('yellow');
-    expect(labelColor('needs review')).toBe('purple');
+    expect(new Set(LABELS.map(labelColor)).size).toBe(LABELS.length);
   });
 
   it('gives any other label the same color every time', () => {
@@ -14,10 +14,9 @@ describe('label colors', () => {
   });
 });
 
-describe('card covers', () => {
-  it('gives bugs a full cover and other types a stripe', () => {
-    expect(coverOf('bug')).toEqual({ kind: 'full', type: 'bug' });
-    expect(coverOf('story')).toEqual({ kind: 'stripe', type: 'story' });
-    expect(coverOf('epic')).toEqual({ kind: 'stripe', type: 'chore' });
+describe('covers', () => {
+  it('gives bugs a cover and nothing else', () => {
+    expect(hasCover('bug')).toBe(true);
+    expect(hasCover('story')).toBe(false);
   });
 });

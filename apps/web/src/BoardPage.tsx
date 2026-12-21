@@ -3,11 +3,15 @@ import type { BoardView, Replica } from '@twinboard/crdt';
 import { useEffect, useState } from 'react';
 import { applyAction } from './board/actions.ts';
 import type { BoardAction } from './board/actions.ts';
-import { Board, KeyboardHelp } from './board/Board.tsx';
+import { Board } from './board/Board.tsx';
+import { MEMBERS } from './members.ts';
 import { seedStarterBoard } from './starter.ts';
 import { appendOps, clearBoard, loadBoard, saveReplicaId } from './store.ts';
+import { Avatar } from './ui.tsx';
 
 type Loaded = { replica: Replica; view: BoardView };
+
+const TIP_KEY = 'twinboard:tip-offline';
 
 /** Loads the board's op log from IndexedDB, or seeds the starter board the first time. */
 async function openLocalBoard(board: string): Promise<Replica> {
@@ -25,7 +29,7 @@ async function openLocalBoard(board: string): Promise<Replica> {
 export function BoardPage({ board }: { board: string }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [online, setOnline] = useState(() => navigator.onLine);
+  const [tip, setTip] = useState(() => localStorage.getItem(TIP_KEY) === null);
 
   useEffect(() => {
     let live = true;
@@ -33,18 +37,13 @@ export function BoardPage({ board }: { board: string }) {
       (replica) => live && setLoaded({ replica, view: boardView(replica.state()) }),
       (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
     );
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener('online', update);
-    window.addEventListener('offline', update);
     return () => {
       live = false;
-      window.removeEventListener('online', update);
-      window.removeEventListener('offline', update);
     };
   }, [board]);
 
-  if (error) return <main className="page">Could not open the local database: {error}</main>;
-  if (!loaded) return <main className="page muted">Loading the op log...</main>;
+  if (error) return <main className="board-page center">Could not open the local database: {error}</main>;
+  if (!loaded) return <main className="board-page center">Loading your board...</main>;
   const { replica, view } = loaded;
 
   function onAction(action: BoardAction) {
@@ -54,25 +53,47 @@ export function BoardPage({ board }: { board: string }) {
   }
 
   async function reset() {
+    if (!window.confirm('Start over? Your changes to this board in this browser will be erased.')) return;
     await clearBoard(board);
     const fresh = await openLocalBoard(board);
     setLoaded({ replica: fresh, view: boardView(fresh.state()) });
   }
 
   return (
-    <main className="page board-page">
-      <div className="board-head">
+    <main className="board-page">
+      <div className="board-bar">
         <h1>{view.title}</h1>
-        <span className="meta mono">
-          replica {replica.id} · {replica.ops().length} ops saved in this browser · {online ? 'online' : 'offline'}
+        <span className="team" aria-label="Members">
+          {MEMBERS.map((m) => (
+            <Avatar key={m.id} id={m.id} size={28} />
+          ))}
         </span>
         <span className="spacer" />
-        <button className="btn" onClick={() => void reset()}>
+        <span className="saved">{replica.ops().length} changes saved in this browser</span>
+        <button type="button" className="btn glass" onClick={() => void reset()}>
           Start over
         </button>
+        <a className="btn white" href="#/two">
+          See it on two devices
+        </a>
       </div>
-      <KeyboardHelp />
       <Board view={view} label={view.title} onAction={onAction} />
+      {tip && (
+        <aside className="tip" aria-label="Tip">
+          <strong>Try it offline</strong>
+          <p>Turn your wifi off and keep editing. Every change is saved in this browser, and a reload brings the board back as you left it.</p>
+          <button
+            type="button"
+            className="btn white"
+            onClick={() => {
+              localStorage.setItem(TIP_KEY, '1');
+              setTip(false);
+            }}
+          >
+            Got it
+          </button>
+        </aside>
+      )}
     </main>
   );
 }

@@ -1,11 +1,14 @@
-import { addLabel, comment, createCard, deleteCard, moveCard, removeLabel, restoreCard, setCardField } from '@twinboard/crdt';
+import { addLabel, comment, createCard, createColumn, deleteCard, moveCard, removeLabel, restoreCard, setCardField } from '@twinboard/crdt';
 import type { BoardView, Op, Replica } from '@twinboard/crdt';
+
+export type CardField = 'title' | 'points' | 'type' | 'assignee' | 'description';
 
 /** Everything the board UI can ask for. Each action becomes one op on the replica. */
 export type BoardAction =
   | { type: 'create'; column: string; title: string }
+  | { type: 'create-list'; title: string }
   | { type: 'move'; card: string; column: string; index: number }
-  | { type: 'set'; card: string; field: 'title' | 'points' | 'type'; value: string | number | null }
+  | { type: 'set'; card: string; field: CardField; value: string | number | null }
   | { type: 'label+'; card: string; label: string }
   | { type: 'label-'; card: string; label: string }
   | { type: 'comment'; card: string; text: string }
@@ -30,6 +33,8 @@ export function applyAction(replica: Replica, view: BoardView, action: BoardActi
   switch (action.type) {
     case 'create':
       return createCard(replica, { id: id(), column: action.column, title: action.title, ref: nextRef(view), type: 'task' });
+    case 'create-list':
+      return createColumn(replica, id(), action.title);
     case 'move':
       return moveCard(replica, action.card, action.column, action.index);
     case 'set':

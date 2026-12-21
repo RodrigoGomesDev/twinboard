@@ -1,9 +1,12 @@
-/** Trello-like label colors. Known labels keep a fixed color; any other label gets one from its name. */
+/** The labels the card editor offers, each with a fixed Trello-like color. Any other label gets one from its name. */
+export const LABELS = ['bug', 'blocked', 'api', 'backend', 'ux', 'needs review'] as const;
+
 const KNOWN: Record<string, string> = {
   bug: 'red',
   blocked: 'yellow',
-  ux: 'sky',
+  api: 'green',
   backend: 'blue',
+  ux: 'sky',
   'needs review': 'purple',
 };
 const PALETTE = ['red', 'orange', 'yellow', 'green', 'sky', 'blue', 'purple'] as const;
@@ -16,8 +19,7 @@ export function labelColor(label: string): string {
   return PALETTE[h % PALETTE.length]!;
 }
 
-/** Bugs get a full cover, like a Trello card with a cover image; other types a thin stripe. */
-export function coverOf(type: string): { kind: 'full' | 'stripe'; type: string } {
-  const known = ['bug', 'story', 'task', 'chore'].includes(type) ? type : 'chore';
-  return { kind: known === 'bug' ? 'full' : 'stripe', type: known };
+/** Bugs carry a red cover, like a Trello card with a cover color, so they stand out on the board. */
+export function hasCover(type: string): boolean {
+  return type === 'bug';
 }

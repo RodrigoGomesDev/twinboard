@@ -41,6 +41,21 @@ describe('board view', () => {
   });
 });
 
+describe('card fields', () => {
+  it('reads assignee and description as registers, with empty defaults', () => {
+    const { a } = setup();
+    const card = () => boardView(a.state()).columns[0]!.cards.find((c) => c.id === 'c1')!;
+    expect(card().assignee).toBeNull();
+    expect(card().description).toBe('');
+    setCardField(a, 'c1', 'assignee', 'AN');
+    setCardField(a, 'c1', 'description', 'Repro: sign in with SSO, then reload.');
+    expect(card().assignee).toBe('AN');
+    expect(card().description).toBe('Repro: sign in with SSO, then reload.');
+    setCardField(a, 'c1', 'assignee', '');
+    expect(card().assignee).toBeNull();
+  });
+});
+
 describe('position register', () => {
   it('concurrent moves of one card pick one winner and never duplicate it', () => {
     const { a, b } = setup();

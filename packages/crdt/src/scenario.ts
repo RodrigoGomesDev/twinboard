@@ -39,18 +39,22 @@ export function seededScenario(): Scenario {
     createColumn(A, id, title);
   }
   const cards = [
-    ['tb7', 'TB-7', 'todo', 'Rate limit the public API', 'task', 3],
-    ['tb12', 'TB-12', 'todo', 'Login fails on Safari 17 after SSO redirect', 'bug', 3],
-    ['tb14', 'TB-14', 'todo', 'Export board', 'story', 2],
-    ['tb16', 'TB-16', 'todo', 'Upgrade to Node 26', 'chore', 1],
-    ['tb15', 'TB-15', 'doing', 'Keyboard drag and drop', 'story', 5],
-    ['tb9', 'TB-9', 'review', 'Pagination on the backlog view', 'bug', 2],
-    ['tb11', 'TB-11', 'review', 'Dark mode tokens', 'task', 2],
-    ['tb3', 'TB-3', 'done', 'IndexedDB op log', 'story', 5],
+    ['tb7', 'TB-7', 'todo', 'Rate limit the public API', 'task', 3, 'CA'],
+    ['tb12', 'TB-12', 'todo', 'Login fails on Safari 17 after SSO redirect', 'bug', 3, 'JL'],
+    ['tb14', 'TB-14', 'todo', 'Export board', 'story', 2, 'AN'],
+    ['tb16', 'TB-16', 'todo', 'Upgrade to Node 26', 'chore', 1, 'RG'],
+    ['tb15', 'TB-15', 'doing', 'Keyboard drag and drop', 'story', 5, 'AN'],
+    ['tb9', 'TB-9', 'review', 'Pagination on the backlog view', 'bug', 2, 'CA'],
+    ['tb11', 'TB-11', 'review', 'Dark mode tokens', 'task', 2, 'RG'],
+    ['tb3', 'TB-3', 'done', 'IndexedDB op log', 'story', 5, 'RG'],
   ] as const;
-  for (const [id, ref, column, title, type, points] of cards) {
+  for (const [id, ref, column, title, type, points, assignee] of cards) {
     wall += 1000;
-    createCard(A, { id, ref, column, title, type, points });
+    createCard(A, { id, ref, column, title, type, points, assignee });
+  }
+  for (const [card, label] of [['tb7', 'api'], ['tb7', 'backend'], ['tb12', 'bug'], ['tb14', 'ux'], ['tb16', 'backend'], ['tb9', 'bug'], ['tb11', 'ux'], ['tb3', 'backend']] as const) {
+    wall += 1000;
+    addLabel(A, card, label);
   }
   wall += 1000;
   addLabel(A, 'tb15', 'blocked');
@@ -76,7 +80,7 @@ export function seededScenario(): Scenario {
   wall = at(14, 2, 25, 90);
   setCardField(A, 'tb11', 'points', 3);
   wall = at(14, 2, 31, 700);
-  createCard(B, { id: 'tb17', ref: 'TB-17', column: 'todo', title: 'Card count per column', type: 'task', points: 1 });
+  createCard(B, { id: 'tb17', ref: 'TB-17', column: 'todo', title: 'Card count per column', type: 'task', points: 1, assignee: 'JL' });
 
   const names: ReplicaName = (r) => (r === SCENARIO_REPLICAS.A ? 'A' : r === SCENARIO_REPLICAS.B ? 'B' : r);
   return { a: A.ops(), b: B.ops(), names, replicas: SCENARIO_REPLICAS };

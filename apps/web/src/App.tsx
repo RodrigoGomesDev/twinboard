@@ -1,14 +1,30 @@
-import { About } from './About.tsx';
+import { useEffect, useState } from 'react';
 import { BoardPage } from './BoardPage.tsx';
-import { MergeDesk } from './desk/MergeDesk.tsx';
+import { HowItWorks } from './HowItWorks.tsx';
 import { useRoute } from './router.ts';
+import { TwoDevices } from './two/TwoDevices.tsx';
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+  return online;
+}
 
 export function App() {
   const route = useRoute();
+  const online = useOnline();
   return (
     <>
       <header className="topbar">
-        <a className="logo" href="#/" aria-label="twinboard, merge desk">
+        <a className="logo" href="#/" aria-label="twinboard, home">
           <i aria-hidden>
             <b />
             <b />
@@ -16,14 +32,26 @@ export function App() {
           twinboard
         </a>
         <nav aria-label="Main">
-          <a href="#/" aria-current={route.name === 'home' ? 'page' : undefined}>Merge desk</a>
-          <a href="#/b/main" aria-current={route.name === 'board' ? 'page' : undefined}>My board</a>
-          <a href="#/about" aria-current={route.name === 'about' ? 'page' : undefined}>How it works</a>
+          <a href="#/" aria-current={route.name === 'board' ? 'page' : undefined}>
+            Board
+          </a>
+          <a href="#/two" aria-current={route.name === 'two' ? 'page' : undefined}>
+            Two devices
+          </a>
+          <a href="#/how" aria-current={route.name === 'how' ? 'page' : undefined}>
+            How sync works
+          </a>
         </nav>
         <span className="spacer" />
-        <a className="source" href="https://github.com/RodrigoGomesDev/twinboard">Source</a>
+        <span className={`net-pill${online ? '' : ' off'}`} role="status">
+          <span className="dot" aria-hidden />
+          {online ? 'Saved on this device · works offline' : 'Offline · your changes are saved here'}
+        </span>
+        <a className="source" href="https://github.com/RodrigoGomesDev/twinboard">
+          Source
+        </a>
       </header>
-      {route.name === 'about' ? <About /> : route.name === 'board' ? <BoardPage key={route.board} board={route.board} /> : <MergeDesk />}
+      {route.name === 'how' ? <HowItWorks /> : route.name === 'two' ? <TwoDevices /> : <BoardPage key={route.board} board={route.board} />}
     </>
   );
 }
