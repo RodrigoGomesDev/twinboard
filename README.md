@@ -1,33 +1,35 @@
 # twinboard
 
-An offline-first Trello/Jira-style board that syncs through a CRDT written from scratch, and lets you watch two
-diverged copies of the same board merge one operation at a time, with the rule that decided each conflict printed
-next to it.
+A Trello-style board that keeps working with the network off. Every change is saved in the browser first and
+synced through a CRDT written from scratch, and you can watch two devices that edited the same board offline come
+back together, one change at a time, with every clash explained in a sentence.
 
 **Try it:** https://rodrigogomesdev.github.io/twinboard/
 
-- **Merge desk** (home): one board, two copies that went offline and were edited apart. Press Reconnect and step
-  through the ten operations as they cross the link. Each conflict prints the rule that decided it, and both copies
-  end with the same state hash. While the copies are apart you can edit either one and make your own conflicts.
-- **My board** (`#/b/main`): a board that lives in your browser. Every edit is an operation saved in IndexedDB, so it
-  works offline and survives a reload. Cards move with the mouse or with the keyboard (focus a card, space, arrow
-  keys, space).
-- **How it works** (`#/about`): the rules in one table.
+- **Board** (home): a team board with lists, cards, labels, members and points. Add cards and lists, drag cards
+  between lists or move them with the keyboard, open a card to edit it. Every edit is an operation saved in
+  IndexedDB, so it works offline and survives a reload.
+- **Two devices** (`#/two`): the same board on a Laptop and a Phone that went offline and were edited apart, some of
+  it on the same cards. Bring both online and step through the ten changes as they cross. The feed says what each
+  change did and, for every clash, which one won and why. Both end with the same board. While they are apart you can
+  edit either one and make your own conflicts.
+- **How sync works** (`#/how`): the rules in plain words, and the same exchange with clocks, operations and state
+  hashes.
 
-Work in progress: this is milestone 1 of 4. Sync between devices (a Cloudflare Worker that stores and relays
+Work in progress: this is milestone 1 of 4. Sync between real devices (a Cloudflare Worker that stores and relays
 operations) comes next; see "What it does not do yet".
 
 ## Layout
 
 - `packages/crdt`: the CRDT (hybrid logical clock, registers, add-wins labels, order keys, pure fold). No runtime
   dependencies, checked in CI.
-- `apps/web`: React + Vite. The merge desk, the board, and the IndexedDB op log.
+- `apps/web`: React + Vite. The board, the two-device view, and the IndexedDB op log.
 
 ## How the merge works
 
 Every edit is an operation stamped with a hybrid logical clock. The board is a pure fold of the operations a copy
 holds, so two copies with the same operations show the same state, whatever order they arrived in. Each kind of
-data has its own rule, and the merge view prints the one that decided each conflict:
+data has its own rule, and the two-device view explains the one that decided each conflict:
 
 | Data | Rule | What you see |
 | --- | --- | --- |
@@ -42,16 +44,17 @@ Convergence is checked with property tests: three replicas make random edits and
 clock that stands still or jumps back, then every shuffled, duplicated delivery of the ops must produce the same
 SHA-256 state hash.
 
-## How the merge desk works
+## How the two-device view works
 
-The desk keeps the two copies as two op lists. Reconnect calls `planReconnect(a, b)`: each side sends the ops the
+The view keeps the two copies as two op lists. Reconnect calls `planReconnect(a, b)`: each side sends the ops the
 other lacks, in clock order, and `explain()` compares every arriving op with the ops the receiver made while apart.
 Each frame of the step-through is `fold()` over the ops that have arrived so far, so stepping back costs the same as
 stepping forward and nothing is mutated.
 
 ## What it does not do yet
 
-- No sync between devices yet: the two copies on the merge desk live in one page with a simulated link.
+- No sync between real devices yet: the Laptop and the Phone of the two-device view live in one page with a
+  simulated link.
 - A card's position is last writer wins: when two people move the same card at the same time, one move is discarded
   (on purpose, so the card can never be duplicated).
 - Card numbers (TB-n) are picked locally, so two offline copies can create two cards with the same number. The cards
