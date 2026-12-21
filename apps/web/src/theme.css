@@ -4,11 +4,13 @@
  * color each: pink for the Laptop, teal for the Phone. Every color, font and radius comes from these variables.
  */
 :root {
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-data: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-ui: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-data: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --text-size: 14px;
-  --radius: 8px;
-  --radius-list: 12px;
+  --radius: 10px;
+  --radius-list: 14px;
+  /* Avatars and small badges are rounded squares, not circles. */
+  --radius-tile: 32%;
 
   /* The two devices, and the board background. */
   --pink: #ef476f;
@@ -51,7 +53,7 @@
   --won: #4bce97;
   --lost: #ffa69b;
 
-  /* Label colors (Trello's bold set) and the bug cover. */
+  /* Label colors: a bold tone for marks and a soft tone with dark text for the label chips. */
   --c-red: #f87168;
   --c-orange: #fea362;
   --c-yellow: #f5cd47;
@@ -60,4 +62,25 @@
   --c-blue: #579dff;
   --c-purple: #9f8fef;
   --cover-bug: #f87168;
+  --s-red: #ffd5d2;   --t-red: #ae2e24;
+  --s-orange: #fedec8; --t-orange: #a54800;
+  --s-yellow: #f8e6a0; --t-yellow: #7f5f01;
+  --s-green: #baf3db; --t-green: #216e4e;
+  --s-sky: #c6edfb;   --t-sky: #206a83;
+  --s-blue: #cce0ff;  --t-blue: #0055cc;
+  --s-purple: #dfd8fd; --t-purple: #5e4db2;
+
+  /* Card types, shown as a small tile before the card number. */
+  --type-bug: #e34935;
+  --type-story: #22a06b;
+  --type-task: #1d7afc;
+  --type-chore: #8590a2;
+
+  /* Lists get a colored top edge by position, so a board reads left to right as a flow. */
+  --flow-1: #8590a2;
+  --flow-2: #f5cd47;
+  --flow-3: #9f8fef;
+  --flow-4: #4bce97;
+  --flow-5: var(--pink);
+  --flow-6: var(--teal);
 }
