@@ -9,3 +9,5 @@ export type { Edit, ReceiveResult, Replica, ReplicaOptions, VersionVector } from
 export { keyBetween, keysAfter, midpoint } from './keys.ts';
 export { addLabel, boardView, cardView, comment, createBoard, createCard, createColumn, deleteCard, keyForIndex, moveCard, removeLabel, restoreCard, setCardField } from './board.ts';
 export type { BoardView, CardView, ColumnView, NewCard, Position } from './board.ts';
+export { conflictsWith, explain, RULE_TITLES } from './explain.ts';
+export type { MergeReason, ReplicaName, RuleName } from './explain.ts';
