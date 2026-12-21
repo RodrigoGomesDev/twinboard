@@ -1,0 +1,214 @@
+import type { BoardView, CardView } from '@twinboard/crdt';
+import { useEffect, useRef, useState } from 'react';
+import { MEMBERS, member } from '../members.ts';
+import { Avatar } from '../ui.tsx';
+import type { BoardAction } from './actions.ts';
+import { hasCover, labelColor, LABELS } from './colors.ts';
+
+const TYPES = ['task', 'story', 'bug', 'chore'];
+const POINTS = [1, 2, 3, 5, 8, 13];
+
+interface Props {
+  readonly card: CardView;
+  readonly view: BoardView;
+  readonly where?: string | undefined;
+  readonly onAction?: ((action: BoardAction) => void) | undefined;
+  readonly onClose: () => void;
+  /** Who wrote a comment, from the replica that made it: "You", "Laptop", "Phone". */
+  readonly authorName: (replica: string) => string;
+}
+
+/** The card editor, a dialog over the board like Trello's card back. Every change is one op, applied right away. */
+export function CardModal({ card, view, where, onAction, onClose, authorName }: Props) {
+  const [title, setTitle] = useState(card.title);
+  const [description, setDescription] = useState(card.description);
+  const [note, setNote] = useState('');
+  const dialog = useRef<HTMLDivElement>(null);
+  const editable = onAction !== undefined;
+  const deleted = view.deleted.some((c) => c.id === card.id);
+  const column = view.columns.find((c) => c.cards.some((x) => x.id === card.id));
+  const set = (field: 'title' | 'points' | 'type' | 'assignee' | 'description', value: string | number | null) => onAction?.({ type: 'set', card: card.id, field, value });
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    dialog.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previous?.focus();
+    };
+  }, [onClose]);
+
+  const saveTitle = () => {
+    if (title.trim() && title.trim() !== card.title) set('title', title.trim());
+    else setTitle(card.title);
+  };
+
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label={`${card.ref} ${card.title}`} tabIndex={-1}>
+        {hasCover(card.type) && <div className="modal-cover" />}
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+        <header className="modal-head">
+          <input
+            className="modal-title"
+            value={title}
+            disabled={!editable}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={saveTitle}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            aria-label="Title"
+          />
+          <p className="modal-sub">
+            <span className="ref">{card.ref}</span>
+            {deleted ? ' · deleted' : column ? ` · in list ${column.title}` : ''}
+            {where ? ` · on ${where}` : ''}
+          </p>
+        </header>
+
+        <div className="modal-grid">
+          <div className="modal-main">
+            <section className="field-row">
+              <div>
+                <h4>Members</h4>
+                <div className="members">
+                  {MEMBERS.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`member-pick${card.assignee === m.id ? ' on' : ''}`}
+                      disabled={!editable}
+                      onClick={() => set('assignee', card.assignee === m.id ? '' : m.id)}
+                      aria-pressed={card.assignee === m.id}
+                      title={card.assignee === m.id ? `Unassign ${m.name}` : `Assign to ${m.name}`}
+                    >
+                      <Avatar id={m.id} size={30} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h4>Labels</h4>
+                <div className="label-picks">
+                  {[...new Set([...LABELS, ...card.labels])].map((label) => {
+                    const on = card.labels.includes(label);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        className={`label-pick c-${labelColor(label)}${on ? ' on' : ''}`}
+                        disabled={!editable}
+                        aria-pressed={on}
+                        onClick={() => onAction?.({ type: on ? 'label-' : 'label+', card: card.id, label })}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <h4>Description</h4>
+              <textarea
+                className="description"
+                value={description}
+                disabled={!editable}
+                rows={4}
+                placeholder="Add a more detailed description..."
+                onChange={(e) => setDescription(e.target.value)}
+                onBlur={() => description !== card.description && set('description', description)}
+                aria-label="Description"
+              />
+            </section>
+
+            <section>
+              <h4>Activity</h4>
+              {editable && (
+                <form
+                  className="comment-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (note.trim()) onAction({ type: 'comment', card: card.id, text: note.trim() });
+                    setNote('');
+                  }}
+                >
+                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Write a comment..." aria-label="Comment" />
+                  <button className="btn blue" disabled={!note.trim()}>
+                    Save
+                  </button>
+                </form>
+              )}
+              <ol className="comments">
+                {[...card.comments].reverse().map((c) => (
+                  <li key={c.op}>
+                    <span className="comment-who">{authorName(c.replica)}</span>
+                    <span className="comment-text">{c.text}</span>
+                  </li>
+                ))}
+                {card.comments.length === 0 && <li className="muted">No comments yet.</li>}
+              </ol>
+            </section>
+          </div>
+
+          <aside className="modal-side">
+            <label>
+              <h4>List</h4>
+              <select
+                value={column?.id ?? ''}
+                disabled={!editable || deleted}
+                onChange={(e) => onAction?.({ type: 'move', card: card.id, column: e.target.value, index: Number.MAX_SAFE_INTEGER })}
+              >
+                {deleted && <option value="">(deleted)</option>}
+                {view.columns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <h4>Type</h4>
+              <select value={card.type} disabled={!editable} onChange={(e) => set('type', e.target.value)}>
+                {TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <h4>Points</h4>
+              <select value={card.points ?? ''} disabled={!editable} onChange={(e) => set('points', e.target.value === '' ? null : Number(e.target.value))}>
+                <option value="">none</option>
+                {POINTS.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            {card.assignee && <p className="muted small">Assigned to {member(card.assignee)!.name}</p>}
+            {editable &&
+              (deleted ? (
+                <button type="button" className="btn wide" onClick={() => onAction({ type: 'restore', card: card.id })}>
+                  Restore card
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn wide danger"
+                  onClick={() => {
+                    onAction({ type: 'delete', card: card.id });
+                    onClose();
+                  }}
+                >
+                  Delete card
+                </button>
+              ))}
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}

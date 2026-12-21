@@ -1,31 +1,42 @@
 import type { BoardView, CardView } from '@twinboard/crdt';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent } from 'react';
+import { Avatar, CommentIcon, TextIcon } from '../ui.tsx';
 import type { BoardAction } from './actions.ts';
-import { CardDetail } from './CardDetail.tsx';
-import { coverOf, labelColor } from './colors.ts';
+import { CardModal } from './CardModal.tsx';
+import { hasCover, labelColor } from './colors.ts';
 import { describeTarget, nudge, pickUp } from './keyboard.ts';
 import type { Direction, Target } from './keyboard.ts';
 import './board.css';
 
-export type Mark = 'won' | 'lost' | 'arrived';
+/**
+ * How a card took part in the sync step on screen, seen from the device that received the change: the change won and
+ * the card changed, the change lost and the card kept its value, or the change met no conflict.
+ */
+export type Mark = 'won' | 'lost' | 'arrived' | 'new';
 
 export interface BoardProps {
   readonly view: BoardView;
-  /** Accessible name, e.g. "Copy A". */
+  /** Accessible name, e.g. "Laptop". */
   readonly label: string;
   /** Leave out for a read-only board. */
-  readonly onAction?: (action: BoardAction) => void;
+  readonly onAction?: ((action: BoardAction) => void) | undefined;
   readonly marks?: ReadonlyMap<string, Mark>;
+  /** Smaller lists for the two-device view; no "add list". */
   readonly compact?: boolean;
+  /** Shown in the card editor's title, e.g. "on Laptop". */
+  readonly where?: string;
+  /** Who made a comment, from its replica id. */
+  readonly authorName?: (replica: string) => string;
 }
 
-const TAGS: Record<Mark, string> = { won: 'wins', lost: 'overridden', arrived: 'arrived' };
+const you = () => 'You';
 
 const KEYS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const TAGS: Record<Mark, string> = { won: 'changed', lost: 'kept as is', arrived: 'updated', new: 'new' };
 
-export function Board({ view, label, onAction, marks, compact = false }: BoardProps) {
-  const [selected, setSelected] = useState<string | null>(null);
+export function Board({ view, label, onAction, marks, compact = false, where, authorName = you }: BoardProps) {
+  const [open, setOpen] = useState<string | null>(null);
   const [grab, setGrab] = useState<Target | null>(null);
   const [announce, setAnnounce] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
@@ -33,7 +44,7 @@ export function Board({ view, label, onAction, marks, compact = false }: BoardPr
   const editable = onAction !== undefined;
 
   const allCards = view.columns.flatMap((c) => c.cards);
-  const selectedCard = allCards.find((c) => c.id === selected) ?? view.deleted.find((c) => c.id === selected) ?? null;
+  const openCard = allCards.find((c) => c.id === open) ?? view.deleted.find((c) => c.id === open) ?? null;
 
   function onCardKey(event: KeyboardEvent<HTMLButtonElement>, card: CardView) {
     if (!editable) return;
@@ -79,7 +90,7 @@ export function Board({ view, label, onAction, marks, compact = false }: BoardPr
 
   return (
     <section className={`board${compact ? ' compact' : ''}`} aria-label={label}>
-      <div className="columns" style={{ gridTemplateColumns: `repeat(${view.columns.length}, minmax(0, 1fr))` }}>
+      <div className="lists">
         {view.columns.map((column) => {
           const grabbed = grab ? allCards.find((c) => c.id === grab.card) : undefined;
           const cards: { card: CardView; grabbed: boolean }[] = column.cards.filter((c) => c.id !== grab?.card).map((card) => ({ card, grabbed: false }));
@@ -87,7 +98,7 @@ export function Board({ view, label, onAction, marks, compact = false }: BoardPr
           return (
             <div
               key={column.id}
-              className="column"
+              className={`list${dragging ? ' droppable' : ''}`}
               onDragOver={editable ? (e) => e.preventDefault() : undefined}
               onDrop={
                 editable
@@ -99,21 +110,21 @@ export function Board({ view, label, onAction, marks, compact = false }: BoardPr
                   : undefined
               }
             >
-              <h3 className="column-title">
+              <h3 className="list-title">
                 {column.title} <span className="count">{column.cards.length}</span>
               </h3>
               <ol className="cards">
                 {cards.map(({ card, grabbed: isGrabbed }) => (
                   <li key={card.id} data-card={card.id}>
-                    <CardButton
+                    <Card
                       card={card}
                       mark={marks?.get(card.id)}
-                      selected={card.id === selected}
                       grabbed={isGrabbed}
                       draggable={editable && !grab}
                       onDragStart={() => setDragging(card.id)}
+                      onDragEnd={() => setDragging(null)}
                       onClick={() => {
-                        if (!grab) setSelected(card.id === selected ? null : card.id);
+                        if (!grab) setOpen(card.id);
                       }}
                       onKeyDown={(e) => onCardKey(e, card)}
                       buttonRef={(el) => {
@@ -126,21 +137,26 @@ export function Board({ view, label, onAction, marks, compact = false }: BoardPr
                   </li>
                 ))}
               </ol>
-              {editable && !compact && <AddCard onAdd={(title) => onAction({ type: 'create', column: column.id, title })} />}
+              {editable && <AddCard onAdd={(title) => onAction({ type: 'create', column: column.id, title })} />}
             </div>
           );
         })}
+        {editable && !compact && <AddList onAdd={(title) => onAction({ type: 'create-list', title })} />}
       </div>
       {view.deleted.length > 0 && (
-        <details className="deleted">
-          <summary>Deleted ({view.deleted.length})</summary>
+        <details className="archived">
+          <summary>
+            Deleted cards <span className="count">{view.deleted.length}</span>
+          </summary>
           <ul>
             {view.deleted.map((card) => (
               <li key={card.id} className={marks?.get(card.id) ? `mark-${marks.get(card.id)}` : undefined}>
-                <span className="ref mono">{card.ref}</span> <s>{card.title}</s>{' '}
-                {card.comments.length > 0 && <span className="muted">({card.comments.length} comment kept)</span>}{' '}
+                <button type="button" className="linkish" onClick={() => setOpen(card.id)}>
+                  <span className="ref">{card.ref}</span> {card.title}
+                </button>
+                {card.comments.length > 0 && <span className="muted"> · {card.comments.length} comment kept</span>}
                 {editable && (
-                  <button className="btn small" onClick={() => onAction({ type: 'restore', card: card.id })}>
+                  <button type="button" className="btn small" onClick={() => onAction({ type: 'restore', card: card.id })}>
                     Restore
                   </button>
                 )}
@@ -149,7 +165,10 @@ export function Board({ view, label, onAction, marks, compact = false }: BoardPr
           </ul>
         </details>
       )}
-      {selectedCard && <CardDetail key={selectedCard.id} card={selectedCard} view={view} onAction={onAction} onClose={() => setSelected(null)} />}
+      {openCard && <CardModal key={openCard.id} card={openCard} view={view} where={where} onAction={onAction} onClose={() => setOpen(null)} authorName={authorName} />}
+      <p id="card-keys" className="sr-only">
+        Space picks a card up, arrow keys move it, space drops it, escape cancels. Enter opens the card.
+      </p>
       <p className="sr-only" aria-live="assertive">
         {announce}
       </p>
@@ -157,21 +176,20 @@ export function Board({ view, label, onAction, marks, compact = false }: BoardPr
   );
 }
 
-interface CardButtonProps {
+interface CardProps {
   readonly card: CardView;
   readonly mark?: Mark | undefined;
-  readonly selected?: boolean;
   readonly grabbed?: boolean;
   readonly draggable?: boolean;
   readonly onClick?: () => void;
   readonly onDragStart?: () => void;
+  readonly onDragEnd?: () => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
   readonly buttonRef: (el: HTMLButtonElement | null) => void;
 }
 
-function CardButton({ card, mark, selected, grabbed, draggable, onClick, onDragStart, onKeyDown, buttonRef }: CardButtonProps) {
-  const cover = coverOf(card.type);
-  const classes = ['card', mark ? `mark-${mark}` : '', selected ? 'selected' : '', grabbed ? 'grabbed' : ''].filter(Boolean).join(' ');
+function Card({ card, mark, grabbed, draggable, onClick, onDragStart, onDragEnd, onKeyDown, buttonRef }: CardProps) {
+  const classes = ['card', mark ? `mark-${mark}` : '', grabbed ? 'grabbed' : ''].filter(Boolean).join(' ');
   return (
     <button
       ref={buttonRef}
@@ -179,38 +197,43 @@ function CardButton({ card, mark, selected, grabbed, draggable, onClick, onDragS
       className={classes}
       draggable={draggable}
       onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      aria-pressed={selected}
       aria-describedby="card-keys"
+      aria-label={`${card.ref} ${card.title}`}
     >
-      {cover.kind === 'full' ? <span className={`cover cover-${cover.type}`} /> : <span className={`stripe cover-${cover.type}`} />}
+      {hasCover(card.type) && <span className="cover" />}
       <span className="card-body">
         {card.labels.length > 0 && (
-          <span className="labels-row">
+          <span className="label-bars">
             {card.labels.map((l) => (
-              <span key={l} className={`label label-${labelColor(l)}`}>
-                {l}
-              </span>
+              <span key={l} className={`label-bar c-${labelColor(l)}`} title={l} />
             ))}
           </span>
         )}
         <span className="title">{card.title}</span>
         <span className="card-meta">
           <span className="ref">{card.ref}</span>
-          {mark && <span className={`tag tag-${mark}`}>{TAGS[mark]}</span>}
-          <span className="type">{card.type}</span>
+          {mark && <span className={`badge badge-${mark}`}>{TAGS[mark]}</span>}
+          {card.description !== '' && (
+            <span className="icon" title="Has a description">
+              <TextIcon />
+            </span>
+          )}
           {card.comments.length > 0 && (
-            <span className="comment-count" title={`${card.comments.length} comment${card.comments.length > 1 ? 's' : ''}`}>
-              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>
-                <path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              </svg>
+            <span className="icon" title={`${card.comments.length} comment${card.comments.length > 1 ? 's' : ''}`}>
+              <CommentIcon />
               {card.comments.length}
-              <span className="sr-only"> comment{card.comments.length > 1 ? 's' : ''}</span>
             </span>
           )}
           <span className="spacer" />
-          {card.points !== null && <span className="points">{card.points}</span>}
+          {card.points !== null && (
+            <span className="points" title={`${card.points} points`}>
+              {card.points}
+            </span>
+          )}
+          {card.assignee && <Avatar id={card.assignee} size={24} />}
         </span>
       </span>
     </button>
@@ -218,25 +241,84 @@ function CardButton({ card, mark, selected, grabbed, draggable, onClick, onDragS
 }
 
 function AddCard({ onAdd }: { onAdd: (title: string) => void }) {
+  const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (editing) field.current?.focus();
+  }, [editing]);
+
+  if (!editing) {
+    return (
+      <button type="button" className="add-card" onClick={() => setEditing(true)}>
+        + Add a card
+      </button>
+    );
+  }
+  const submit = () => {
+    if (title.trim()) onAdd(title.trim());
+    setTitle('');
+    field.current?.focus();
+  };
   return (
     <form
-      className="add-card"
+      className="composer"
       onSubmit={(e) => {
         e.preventDefault();
-        if (title.trim()) onAdd(title.trim());
-        setTitle('');
+        submit();
       }}
     >
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a card" aria-label="New card title" />
+      <textarea
+        ref={field}
+        value={title}
+        rows={2}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submit();
+          } else if (e.key === 'Escape') setEditing(false);
+        }}
+        placeholder="Enter a title for this card"
+        aria-label="New card title"
+      />
+      <span className="composer-actions">
+        <button className="btn blue">Add card</button>
+        <button type="button" className="btn plain" onClick={() => setEditing(false)}>
+          Cancel
+        </button>
+      </span>
     </form>
   );
 }
 
-export function KeyboardHelp() {
+function AddList({ onAdd }: { onAdd: (title: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState('');
+  if (!editing) {
+    return (
+      <button type="button" className="add-list" onClick={() => setEditing(true)}>
+        + Add another list
+      </button>
+    );
+  }
   return (
-    <p id="card-keys" className="keys muted">
-      Space picks a card up, arrow keys move it, space drops it, escape cancels. Click a card to edit it.
-    </p>
+    <form
+      className="list composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (title.trim()) onAdd(title.trim());
+        setTitle('');
+        setEditing(false);
+      }}
+    >
+      <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} placeholder="Enter list name" aria-label="New list name" />
+      <span className="composer-actions">
+        <button className="btn blue">Add list</button>
+        <button type="button" className="btn plain" onClick={() => setEditing(false)}>
+          Cancel
+        </button>
+      </span>
+    </form>
   );
 }

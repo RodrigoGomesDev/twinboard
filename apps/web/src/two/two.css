@@ -1,0 +1,52 @@
+.two { padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 14px; min-height: calc(100vh - 48px); }
+.two-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.two-intro { flex: 1 1 420px; }
+.two-intro h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.01em; }
+.two-intro p { margin: 0; color: var(--on-night-2); max-width: 760px; }
+.controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.speeds { display: inline-flex; gap: 3px; margin: 0 4px; }
+
+.two-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px; gap: 12px; align-items: stretch; }
+.device { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; min-width: 0; background: var(--night-2); }
+.device-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; color: #fff; }
+.device-head h2 { margin: 0; font-size: 16px; }
+.device-A .device-head { background: var(--pink); }
+.device-B .device-head { background: var(--teal); }
+.device-A .device-screen { background: var(--pink-soft); }
+.device-B .device-screen { background: var(--teal-soft); }
+.device-screen { flex: 1; min-height: 420px; }
+.device-mark { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; }
+.device-net { display: inline-flex; align-items: center; gap: 6px; background: #0000004d; border-radius: 14px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.device-net.off .dot { background: var(--c-yellow); }
+.device-net.sync .dot { background: var(--c-sky); animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.feed { background: var(--night-2); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: calc(100vh - 150px); overflow-y: auto; position: sticky; top: 12px; align-self: start; }
+.feed h2 { margin: 0 0 4px; font-size: 15px; }
+.feed ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.event { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 9px; padding: 8px; border-radius: 10px; font-size: 13px; color: var(--on-night-2); }
+.event b { color: #fff; font-weight: 600; }
+.event.now { background: var(--night-3); color: #fff; box-shadow: inset 3px 0 0 #fff; }
+.event.waiting { opacity: 0.45; }
+.event-hit { position: absolute; inset: 0; border: 0; background: transparent; border-radius: 10px; }
+.event-hit:hover { background: #ffffff0d; }
+.who { width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.who-A { background: var(--pink); }
+.who-B { background: var(--teal); }
+.outcome { display: block; margin-top: 4px; font-size: 12px; }
+.outcome.won { color: var(--won); }
+.outcome.lost { color: var(--lost); }
+.outcome.clean { color: var(--on-night-3); }
+.match { margin: 0; align-self: flex-start; background: #1f845a; color: #fff; border-radius: 14px; padding: 5px 12px; font-weight: 700; font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) { .device-net.sync .dot { animation: none; } }
+@media (max-width: 1180px) {
+  .two-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .feed { grid-column: 1 / -1; position: static; max-height: none; }
+}
+@media (max-width: 760px) {
+  .two { padding: 12px; }
+  .two-grid { grid-template-columns: minmax(0, 1fr); }
+  .board.compact .list { flex: none; width: 190px; }
+  .device-screen { min-height: 0; }
+}
