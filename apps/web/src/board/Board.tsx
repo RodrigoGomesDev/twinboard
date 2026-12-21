@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent } from 'react';
 import type { BoardAction } from './actions.ts';
 import { CardDetail } from './CardDetail.tsx';
+import { coverOf, labelColor } from './colors.ts';
 import { describeTarget, nudge, pickUp } from './keyboard.ts';
 import type { Direction, Target } from './keyboard.ts';
 import './board.css';
@@ -18,6 +19,8 @@ export interface BoardProps {
   readonly marks?: ReadonlyMap<string, Mark>;
   readonly compact?: boolean;
 }
+
+const TAGS: Record<Mark, string> = { won: 'wins', lost: 'overridden', arrived: 'arrived' };
 
 const KEYS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
@@ -167,6 +170,7 @@ interface CardButtonProps {
 }
 
 function CardButton({ card, mark, selected, grabbed, draggable, onClick, onDragStart, onKeyDown, buttonRef }: CardButtonProps) {
+  const cover = coverOf(card.type);
   const classes = ['card', mark ? `mark-${mark}` : '', selected ? 'selected' : '', grabbed ? 'grabbed' : ''].filter(Boolean).join(' ');
   return (
     <button
@@ -180,22 +184,35 @@ function CardButton({ card, mark, selected, grabbed, draggable, onClick, onDragS
       aria-pressed={selected}
       aria-describedby="card-keys"
     >
-      <span className="card-top">
-        <span className="ref mono">{card.ref}</span>
-        <span className="type">{card.type}</span>
-        {card.points !== null && <span className="points mono">{card.points}</span>}
-      </span>
-      <span className="title">{card.title}</span>
-      {(card.labels.length > 0 || card.comments.length > 0) && (
-        <span className="card-bottom">
-          {card.labels.map((l) => (
-            <span key={l} className="label">
-              {l}
+      {cover.kind === 'full' ? <span className={`cover cover-${cover.type}`} /> : <span className={`stripe cover-${cover.type}`} />}
+      <span className="card-body">
+        {card.labels.length > 0 && (
+          <span className="labels-row">
+            {card.labels.map((l) => (
+              <span key={l} className={`label label-${labelColor(l)}`}>
+                {l}
+              </span>
+            ))}
+          </span>
+        )}
+        <span className="title">{card.title}</span>
+        <span className="card-meta">
+          <span className="ref">{card.ref}</span>
+          {mark && <span className={`tag tag-${mark}`}>{TAGS[mark]}</span>}
+          <span className="type">{card.type}</span>
+          {card.comments.length > 0 && (
+            <span className="comment-count" title={`${card.comments.length} comment${card.comments.length > 1 ? 's' : ''}`}>
+              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>
+                <path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+              </svg>
+              {card.comments.length}
+              <span className="sr-only"> comment{card.comments.length > 1 ? 's' : ''}</span>
             </span>
-          ))}
-          {card.comments.length > 0 && <span className="muted">{card.comments.length} comment{card.comments.length > 1 ? 's' : ''}</span>}
+          )}
+          <span className="spacer" />
+          {card.points !== null && <span className="points">{card.points}</span>}
         </span>
-      )}
+      </span>
     </button>
   );
 }
