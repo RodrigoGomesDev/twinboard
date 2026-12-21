@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": []
+    // Node types only for the tests (node:crypto as a SHA-256 oracle); ESLint forbids node:* imports in src.
+    "types": ["node"]
   },
   "include": ["src", "test"]
 }
