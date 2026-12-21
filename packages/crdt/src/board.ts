@@ -34,6 +34,8 @@ export interface ColumnView {
 export interface BoardView {
   readonly title: string;
   readonly columns: readonly ColumnView[];
+  /** Tombstoned cards, newest first by ref. Their ops stay in the log, so they can be restored with every edit. */
+  readonly deleted: readonly CardView[];
 }
 
 const byKeyThenId = (a: { key: string; id: string }, b: { key: string; id: string }) =>
@@ -65,7 +67,9 @@ export function boardView(state: BoardState): BoardView {
     .filter((e) => e.kind === 'column')
     .map((e) => ({ id: e.id, title: str(e.fields.title), key: str((e.fields.position as Position | undefined)?.key) }))
     .sort(byKeyThenId);
-  const cards = all.filter((e) => e.kind === 'card').map(cardView);
+  const isDeleted = (e: Entity) => e.fields.deleted === true;
+  const cards = all.filter((e) => e.kind === 'card' && !isDeleted(e)).map(cardView);
+  const deleted = all.filter((e) => e.kind === 'card' && isDeleted(e)).map(cardView);
   const firstColumn = columns[0]?.id;
   const known = new Set(columns.map((c) => c.id));
   return {
@@ -77,6 +81,7 @@ export function boardView(state: BoardState): BoardView {
         .filter((card) => (known.has(card.position.column) ? card.position.column : firstColumn) === column.id)
         .sort((a, b) => byKeyThenId({ key: a.position.key, id: a.id }, { key: b.position.key, id: b.id })),
     })),
+    deleted: deleted.sort((a, b) => (a.ref < b.ref ? 1 : a.ref > b.ref ? -1 : 0)),
   };
 }
 
@@ -128,6 +133,18 @@ export function moveCard(replica: Replica, card: string, column: string, index: 
 
 export function setCardField(replica: Replica, card: string, field: string, value: unknown): Op {
   return replica.apply({ kind: 'set', entity: 'card', target: card, field, value });
+}
+
+/**
+ * Tombstone. Delete wins over concurrent edits: the edits do not touch the `deleted` register, so the card stays
+ * hidden, but they remain in the log and come back with the card on restore.
+ */
+export function deleteCard(replica: Replica, card: string): Op {
+  return replica.apply({ kind: 'delete', entity: 'card', target: card, value: true });
+}
+
+export function restoreCard(replica: Replica, card: string): Op {
+  return replica.apply({ kind: 'restore', entity: 'card', target: card, value: false });
 }
 
 export function addLabel(replica: Replica, card: string, label: string): Op {

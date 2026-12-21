@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardView, createBoard, createCard, createColumn, moveCard } from '../src/board.ts';
+import { boardView, comment, createBoard, createCard, createColumn, deleteCard, moveCard, restoreCard, setCardField } from '../src/board.ts';
 import { stateHash } from '../src/fold.ts';
 import { createReplica } from '../src/replica.ts';
 import type { Replica } from '../src/replica.ts';
@@ -67,5 +67,36 @@ describe('position register', () => {
     const { a } = setup();
     a.apply({ kind: 'move', entity: 'card', target: 'c1', value: { column: 'gone', key: 'V' } });
     expect(titles(a)[0]![1]).toContain('TB-12');
+  });
+});
+
+describe('tombstones', () => {
+  it('delete wins over a concurrent edit, and restore brings the edit back', () => {
+    const { a, b } = setup();
+    comment(a, 'c1', 'repro on Android too');
+    setCardField(a, 'c1', 'title', 'Login fails on Safari and Android');
+    deleteCard(b, 'c1');
+    sync(a, b);
+    for (const r of [a, b]) {
+      const view = boardView(r.state());
+      expect(view.columns[0]!.cards.map((c) => c.ref)).toEqual(['TB-14']);
+      expect(view.deleted.map((c) => c.ref)).toEqual(['TB-12']);
+    }
+    restoreCard(a, 'c1');
+    sync(a, b);
+    const back = boardView(b.state()).columns[0]!.cards.find((c) => c.id === 'c1')!;
+    expect(back.title).toBe('Login fails on Safari and Android');
+    expect(back.comments.map((c) => c.text)).toEqual(['repro on Android too']);
+    expect(stateHash(a.state())).toBe(stateHash(b.state()));
+  });
+
+  it('a later delete beats an earlier restore', () => {
+    const { a, b } = setup();
+    deleteCard(a, 'c2');
+    sync(a, b);
+    restoreCard(a, 'c2');
+    deleteCard(b, 'c2');
+    sync(a, b);
+    expect(boardView(a.state()).deleted.map((c) => c.id)).toEqual(['c2']);
   });
 });
