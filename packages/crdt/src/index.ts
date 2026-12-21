@@ -4,3 +4,5 @@ export { opId, registerOf } from './op.ts';
 export type { EntityKind, Op, OpKind } from './op.ts';
 export { canonicalJson, fold, liveTags, stateHash } from './fold.ts';
 export type { BoardState, Comment, Entity, Register, TagAdd, TagRemove } from './fold.ts';
+export { createReplica, randomReplicaId } from './replica.ts';
+export type { Edit, ReceiveResult, Replica, ReplicaOptions, VersionVector } from './replica.ts';
