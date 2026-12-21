@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasCover, labelColor, LABELS } from './colors.ts';
+import { labelColor, LABELS, typeOf } from './colors.ts';
 
 describe('label colors', () => {
   it('keeps fixed, distinct colors for the labels the editor offers', () => {
@@ -14,9 +14,10 @@ describe('label colors', () => {
   });
 });
 
-describe('covers', () => {
-  it('gives bugs a cover and nothing else', () => {
-    expect(hasCover('bug')).toBe(true);
-    expect(hasCover('story')).toBe(false);
+describe('card types', () => {
+  it('keeps the known types and draws anything else as a chore', () => {
+    expect(typeOf('bug')).toBe('bug');
+    expect(typeOf('story')).toBe('story');
+    expect(typeOf('epic')).toBe('chore');
   });
 });

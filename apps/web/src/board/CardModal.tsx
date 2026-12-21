@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { MEMBERS, member } from '../members.ts';
 import { Avatar } from '../ui.tsx';
 import type { BoardAction } from './actions.ts';
-import { hasCover, labelColor, LABELS } from './colors.ts';
+import { labelColor, LABELS, TYPES, typeOf } from './colors.ts';
+import { TypeTile } from './TypeTile.tsx';
 
-const TYPES = ['task', 'story', 'bug', 'chore'];
 const POINTS = [1, 2, 3, 5, 8, 13];
 
 interface Props {
@@ -48,7 +48,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label={`${card.ref} ${card.title}`} tabIndex={-1}>
-        {hasCover(card.type) && <div className="modal-cover" />}
+        <div className={`modal-band type-${typeOf(card.type)}`} />
         <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
           ×
         </button>
@@ -63,7 +63,9 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
             aria-label="Title"
           />
           <p className="modal-sub">
-            <span className="ref">{card.ref}</span>
+            <span className="ref">
+              <TypeTile type={card.type} /> {card.ref}
+            </span>
             {deleted ? ' · deleted' : column ? ` · in list ${column.title}` : ''}
             {where ? ` · on ${where}` : ''}
           </p>
@@ -99,7 +101,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
                       <button
                         key={label}
                         type="button"
-                        className={`label-pick c-${labelColor(label)}${on ? ' on' : ''}`}
+                        className={`chip label-pick c-${labelColor(label)}${on ? ' on' : ''}`}
                         disabled={!editable}
                         aria-pressed={on}
                         onClick={() => onAction?.({ type: on ? 'label-' : 'label+', card: card.id, label })}

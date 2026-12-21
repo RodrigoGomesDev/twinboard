@@ -19,7 +19,10 @@ export function labelColor(label: string): string {
   return PALETTE[h % PALETTE.length]!;
 }
 
-/** Bugs carry a red cover, like a Trello card with a cover color, so they stand out on the board. */
-export function hasCover(type: string): boolean {
-  return type === 'bug';
+export const TYPES = ['task', 'story', 'bug', 'chore'] as const;
+export type CardType = (typeof TYPES)[number];
+
+/** The card type for styling; anything unknown is drawn as a chore. */
+export function typeOf(type: string): CardType {
+  return (TYPES as readonly string[]).includes(type) ? (type as CardType) : 'chore';
 }
