@@ -7,3 +7,5 @@ export type { BoardState, Comment, Entity, Register, TagAdd, TagRemove } from '.
 export { createReplica, randomReplicaId } from './replica.ts';
 export type { Edit, ReceiveResult, Replica, ReplicaOptions, VersionVector } from './replica.ts';
 export { keyBetween, keysAfter, midpoint } from './keys.ts';
+export { addLabel, boardView, cardView, comment, createBoard, createCard, createColumn, keyForIndex, moveCard, removeLabel, setCardField } from './board.ts';
+export type { BoardView, CardView, ColumnView, NewCard, Position } from './board.ts';

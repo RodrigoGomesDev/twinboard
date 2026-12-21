@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { boardView, createBoard, createCard, createColumn, moveCard } from '../src/board.ts';
+import { stateHash } from '../src/fold.ts';
+import { createReplica } from '../src/replica.ts';
+import type { Replica } from '../src/replica.ts';
+
+function setup() {
+  let t = 1_000;
+  const now = () => (t += 1);
+  const a = createReplica({ id: 'a7k2', now });
+  createBoard(a, 'b1', 'Release 2.4');
+  for (const [id, title] of [['todo', 'To do'], ['doing', 'Doing'], ['review', 'Review']] as const) createColumn(a, id, title);
+  createCard(a, { id: 'c1', column: 'todo', title: 'Login fails on Safari', ref: 'TB-12' });
+  createCard(a, { id: 'c2', column: 'todo', title: 'Export as CSV', ref: 'TB-14' });
+  const b = createReplica({ id: 'q3m9', now });
+  b.receive(a.ops());
+  return { a, b };
+}
+
+const titles = (r: Replica) => boardView(r.state()).columns.map((c) => [c.title, c.cards.map((x) => x.ref)]);
+
+function sync(x: Replica, y: Replica) {
+  y.receive(x.missingFor(y.versionVector()));
+  x.receive(y.missingFor(x.versionVector()));
+}
+
+describe('board view', () => {
+  it('orders columns and cards by their keys', () => {
+    const { a } = setup();
+    createCard(a, { id: 'c0', column: 'todo', title: 'First', ref: 'TB-1', index: 0 });
+    expect(titles(a)).toEqual([['To do', ['TB-1', 'TB-12', 'TB-14']], ['Doing', []], ['Review', []]]);
+    expect(boardView(a.state()).title).toBe('Release 2.4');
+  });
+
+  it('moves a card within and across columns', () => {
+    const { a } = setup();
+    moveCard(a, 'c2', 'todo', 0);
+    expect(titles(a)[0]).toEqual(['To do', ['TB-14', 'TB-12']]);
+    moveCard(a, 'c2', 'doing', 0);
+    expect(titles(a).slice(0, 2)).toEqual([['To do', ['TB-12']], ['Doing', ['TB-14']]]);
+  });
+});
+
+describe('position register', () => {
+  it('concurrent moves of one card pick one winner and never duplicate it', () => {
+    const { a, b } = setup();
+    moveCard(a, 'c1', 'doing', 0);
+    moveCard(b, 'c1', 'review', 0); // later HLC
+    sync(a, b);
+    expect(titles(a)).toEqual([['To do', ['TB-14']], ['Doing', []], ['Review', ['TB-12']]]);
+    expect(stateHash(a.state())).toBe(stateHash(b.state()));
+  });
+
+  it('two cards inserted into the same gap while offline are both kept, in the same order everywhere', () => {
+    const { a, b } = setup();
+    createCard(a, { id: 'x', column: 'todo', title: 'From A', ref: 'TB-20', index: 1 });
+    createCard(b, { id: 'y', column: 'todo', title: 'From B', ref: 'TB-21', index: 1 });
+    sync(a, b);
+    const order = titles(a)[0]![1] as string[];
+    expect(order).toHaveLength(4);
+    expect(order[0]).toBe('TB-12');
+    expect(order[3]).toBe('TB-14');
+    expect(titles(b)).toEqual(titles(a));
+  });
+
+  it('shows a card whose column is unknown in the first column', () => {
+    const { a } = setup();
+    a.apply({ kind: 'move', entity: 'card', target: 'c1', value: { column: 'gone', key: 'V' } });
+    expect(titles(a)[0]![1]).toContain('TB-12');
+  });
+});
