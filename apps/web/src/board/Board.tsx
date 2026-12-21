@@ -1,11 +1,12 @@
 import type { BoardView, CardView } from '@twinboard/crdt';
 import { useEffect, useRef, useState } from 'react';
-import type { DragEvent, KeyboardEvent } from 'react';
+import type { CSSProperties, DragEvent, KeyboardEvent } from 'react';
 import { Avatar, CommentIcon, TextIcon } from '../ui.tsx';
 import type { BoardAction } from './actions.ts';
 import { CardModal } from './CardModal.tsx';
-import { hasCover, labelColor } from './colors.ts';
+import { labelColor } from './colors.ts';
 import { describeTarget, nudge, pickUp } from './keyboard.ts';
+import { TypeTile } from './TypeTile.tsx';
 import type { Direction, Target } from './keyboard.ts';
 import './board.css';
 
@@ -91,7 +92,7 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
   return (
     <section className={`board${compact ? ' compact' : ''}`} aria-label={label}>
       <div className="lists">
-        {view.columns.map((column) => {
+        {view.columns.map((column, index) => {
           const grabbed = grab ? allCards.find((c) => c.id === grab.card) : undefined;
           const cards: { card: CardView; grabbed: boolean }[] = column.cards.filter((c) => c.id !== grab?.card).map((card) => ({ card, grabbed: false }));
           if (grab && grabbed && grab.column === column.id) cards.splice(grab.index, 0, { card: grabbed, grabbed: true });
@@ -99,6 +100,7 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
             <div
               key={column.id}
               className={`list${dragging ? ' droppable' : ''}`}
+              style={{ '--flow': `var(--flow-${(index % 6) + 1})` } as CSSProperties}
               onDragOver={editable ? (e) => e.preventDefault() : undefined}
               onDrop={
                 editable
@@ -112,6 +114,7 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
             >
               <h3 className="list-title">
                 {column.title} <span className="count">{column.cards.length}</span>
+                {points(column.cards) > 0 && <span className="pts">{points(column.cards)} pts</span>}
               </h3>
               <ol className="cards">
                 {cards.map(({ card, grabbed: isGrabbed }) => (
@@ -176,6 +179,8 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
   );
 }
 
+const points = (cards: readonly CardView[]) => cards.reduce((sum, c) => sum + (c.points ?? 0), 0);
+
 interface CardProps {
   readonly card: CardView;
   readonly mark?: Mark | undefined;
@@ -203,18 +208,22 @@ function Card({ card, mark, grabbed, draggable, onClick, onDragStart, onDragEnd,
       aria-describedby="card-keys"
       aria-label={`${card.ref} ${card.title}`}
     >
-      {hasCover(card.type) && <span className="cover" />}
       <span className="card-body">
         {card.labels.length > 0 && (
-          <span className="label-bars">
+          <span className="chips">
             {card.labels.map((l) => (
-              <span key={l} className={`label-bar c-${labelColor(l)}`} title={l} />
+              <span key={l} className={`chip c-${labelColor(l)}`}>
+                {l}
+              </span>
             ))}
           </span>
         )}
         <span className="title">{card.title}</span>
         <span className="card-meta">
-          <span className="ref">{card.ref}</span>
+          <span className="ref">
+            <TypeTile type={card.type} />
+            {card.ref}
+          </span>
           {mark && <span className={`badge badge-${mark}`}>{TAGS[mark]}</span>}
           {card.description !== '' && (
             <span className="icon" title="Has a description">
