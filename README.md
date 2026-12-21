@@ -4,7 +4,9 @@ A Trello-style board that keeps working with the network off. Every change is sa
 synced through a CRDT written from scratch, and you can watch two devices that edited the same board offline come
 back together, one change at a time, with every clash explained in a sentence.
 
-**Try it:** https://rodrigogomesdev.github.io/twinboard/
+**Try it:** https://rodrigogomesdev.github.io/twinboard/ (English and Portuguese)
+
+![Two devices that edited the same board offline sync one change at a time; each clash shows which edit won and why](docs/sync.gif)
 
 - **Board** (home): a team board with lists, cards, labels, members and points. Add cards and lists, drag cards
   between lists or move them with the keyboard, open a card to edit it. Every edit is an operation saved in
@@ -15,6 +17,9 @@ back together, one change at a time, with every clash explained in a sentence.
   edit either one and make your own conflicts.
 - **How sync works** (`#/how`): the rules in plain words, and the same exchange with clocks, operations and state
   hashes.
+
+The interface follows the browser language (English or Portuguese) and has an EN/PT switch; board data stays as
+typed.
 
 Work in progress: this is milestone 1 of 4. Sync between real devices (a Cloudflare Worker that stores and relays
 operations) comes next; see "What it does not do yet".
@@ -44,6 +49,10 @@ Convergence is checked with property tests: three replicas make random edits and
 clock that stands still or jumps back, then every shuffled, duplicated delivery of the ops must produce the same
 SHA-256 state hash.
 
+Playwright runs in CI against the production build: a new card, a keyboard move and a rename survive a reload; the
+two devices end with identical boards and the moved card in one list only; the replay page shows equal hashes; the
+language switch is remembered.
+
 ## How the two-device view works
 
 The view keeps the two copies as two op lists. Reconnect calls `planReconnect(a, b)`: each side sends the ops the
@@ -67,6 +76,7 @@ stepping forward and nothing is mutated.
 npm install
 npm run dev     # http://localhost:5191/twinboard/
 npm test        # unit + property tests
+npm run e2e     # Playwright against the production build (PW_CHANNEL=chrome to use an installed Chrome)
 npm run lint && npm run typecheck && npm run build
 ```
 

@@ -1,6 +1,7 @@
 import type { BoardView, CardView } from '@twinboard/crdt';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, KeyboardEvent } from 'react';
+import { useLang } from '../i18n.ts';
 import { Avatar, CommentIcon, TextIcon } from '../ui.tsx';
 import type { BoardAction } from './actions.ts';
 import { CardModal } from './CardModal.tsx';
@@ -31,12 +32,10 @@ export interface BoardProps {
   readonly authorName?: (replica: string) => string;
 }
 
-const you = () => 'You';
-
 const KEYS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
-const TAGS: Record<Mark, string> = { won: 'changed', lost: 'kept as is', arrived: 'updated', new: 'new' };
 
-export function Board({ view, label, onAction, marks, compact = false, where, authorName = you }: BoardProps) {
+export function Board({ view, label, onAction, marks, compact = false, where, authorName }: BoardProps) {
+  const { lang, t } = useLang();
   const [open, setOpen] = useState<string | null>(null);
   const [grab, setGrab] = useState<Target | null>(null);
   const [announce, setAnnounce] = useState('');
@@ -55,7 +54,7 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
         const target = pickUp(view, card.id);
         if (target) {
           setGrab(target);
-          setAnnounce(`Picked up ${card.ref}. ${describeTarget(view, target)}. Arrow keys to move, space to drop, escape to cancel.`);
+          setAnnounce(t.board.picked(card.ref, describeTarget(view, target, lang)));
         }
       }
       return;
@@ -65,17 +64,17 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
       event.preventDefault();
       const next = nudge(view, grab, direction);
       setGrab(next);
-      setAnnounce(describeTarget(view, next));
+      setAnnounce(describeTarget(view, next, lang));
     } else if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       onAction({ type: 'move', card: grab.card, column: grab.column, index: grab.index });
-      setAnnounce(`Dropped ${card.ref} in ${describeTarget(view, grab)}.`);
+      setAnnounce(t.board.dropped(card.ref, describeTarget(view, grab, lang)));
       setGrab(null);
       requestAnimationFrame(() => cardRefs.current.get(card.id)?.focus());
     } else if (event.key === 'Escape') {
       event.preventDefault();
       setGrab(null);
-      setAnnounce('Move cancelled.');
+      setAnnounce(t.board.cancelled);
     }
   }
 
@@ -114,7 +113,7 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
             >
               <h3 className="list-title">
                 {column.title} <span className="count">{column.cards.length}</span>
-                {points(column.cards) > 0 && <span className="pts">{points(column.cards)} pts</span>}
+                {points(column.cards) > 0 && <span className="pts">{t.board.pts(points(column.cards))}</span>}
               </h3>
               <ol className="cards">
                 {cards.map(({ card, grabbed: isGrabbed }) => (
@@ -149,7 +148,7 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
       {view.deleted.length > 0 && (
         <details className="archived">
           <summary>
-            Deleted cards <span className="count">{view.deleted.length}</span>
+            {t.board.deleted} <span className="count">{view.deleted.length}</span>
           </summary>
           <ul>
             {view.deleted.map((card) => (
@@ -157,10 +156,10 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
                 <button type="button" className="linkish" onClick={() => setOpen(card.id)}>
                   <span className="ref">{card.ref}</span> {card.title}
                 </button>
-                {card.comments.length > 0 && <span className="muted"> · {card.comments.length} comment kept</span>}
+                {card.comments.length > 0 && <span className="muted"> · {t.board.commentsKept(card.comments.length)}</span>}
                 {editable && (
                   <button type="button" className="btn small" onClick={() => onAction({ type: 'restore', card: card.id })}>
-                    Restore
+                    {t.board.restore}
                   </button>
                 )}
               </li>
@@ -168,9 +167,9 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
           </ul>
         </details>
       )}
-      {openCard && <CardModal key={openCard.id} card={openCard} view={view} where={where} onAction={onAction} onClose={() => setOpen(null)} authorName={authorName} />}
+      {openCard && <CardModal key={openCard.id} card={openCard} view={view} where={where} onAction={onAction} onClose={() => setOpen(null)} authorName={authorName ?? (() => t.board.you)} />}
       <p id="card-keys" className="sr-only">
-        Space picks a card up, arrow keys move it, space drops it, escape cancels. Enter opens the card.
+        {t.board.keys}
       </p>
       <p className="sr-only" aria-live="assertive">
         {announce}
@@ -194,6 +193,7 @@ interface CardProps {
 }
 
 function Card({ card, mark, grabbed, draggable, onClick, onDragStart, onDragEnd, onKeyDown, buttonRef }: CardProps) {
+  const { t } = useLang();
   const classes = ['card', mark ? `mark-${mark}` : '', grabbed ? 'grabbed' : ''].filter(Boolean).join(' ');
   return (
     <button
@@ -224,21 +224,21 @@ function Card({ card, mark, grabbed, draggable, onClick, onDragStart, onDragEnd,
             <TypeTile type={card.type} />
             {card.ref}
           </span>
-          {mark && <span className={`badge badge-${mark}`}>{TAGS[mark]}</span>}
+          {mark && <span className={`badge badge-${mark}`}>{t.board.marks[mark]}</span>}
           {card.description !== '' && (
-            <span className="icon" title="Has a description">
+            <span className="icon" title={t.board.hasDescription}>
               <TextIcon />
             </span>
           )}
           {card.comments.length > 0 && (
-            <span className="icon" title={`${card.comments.length} comment${card.comments.length > 1 ? 's' : ''}`}>
+            <span className="icon" title={t.board.comments(card.comments.length)}>
               <CommentIcon />
               {card.comments.length}
             </span>
           )}
           <span className="spacer" />
           {card.points !== null && (
-            <span className="points" title={`${card.points} points`}>
+            <span className="points" title={t.board.points(card.points)}>
               {card.points}
             </span>
           )}
@@ -250,6 +250,7 @@ function Card({ card, mark, grabbed, draggable, onClick, onDragStart, onDragEnd,
 }
 
 function AddCard({ onAdd }: { onAdd: (title: string) => void }) {
+  const { t } = useLang();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
@@ -260,7 +261,7 @@ function AddCard({ onAdd }: { onAdd: (title: string) => void }) {
   if (!editing) {
     return (
       <button type="button" className="add-card" onClick={() => setEditing(true)}>
-        + Add a card
+        {t.board.addCard}
       </button>
     );
   }
@@ -288,13 +289,13 @@ function AddCard({ onAdd }: { onAdd: (title: string) => void }) {
             submit();
           } else if (e.key === 'Escape') setEditing(false);
         }}
-        placeholder="Enter a title for this card"
-        aria-label="New card title"
+        placeholder={t.board.cardPlaceholder}
+        aria-label={t.board.newCard}
       />
       <span className="composer-actions">
-        <button className="btn blue">Add card</button>
+        <button className="btn blue">{t.board.addCardButton}</button>
         <button type="button" className="btn plain" onClick={() => setEditing(false)}>
-          Cancel
+          {t.board.cancel}
         </button>
       </span>
     </form>
@@ -302,12 +303,13 @@ function AddCard({ onAdd }: { onAdd: (title: string) => void }) {
 }
 
 function AddList({ onAdd }: { onAdd: (title: string) => void }) {
+  const { t } = useLang();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
   if (!editing) {
     return (
       <button type="button" className="add-list" onClick={() => setEditing(true)}>
-        + Add another list
+        {t.board.addList}
       </button>
     );
   }
@@ -321,11 +323,11 @@ function AddList({ onAdd }: { onAdd: (title: string) => void }) {
         setEditing(false);
       }}
     >
-      <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} placeholder="Enter list name" aria-label="New list name" />
+      <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} placeholder={t.board.listPlaceholder} aria-label={t.board.newList} />
       <span className="composer-actions">
-        <button className="btn blue">Add list</button>
+        <button className="btn blue">{t.board.addListButton}</button>
         <button type="button" className="btn plain" onClick={() => setEditing(false)}>
-          Cancel
+          {t.board.cancel}
         </button>
       </span>
     </form>

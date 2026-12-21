@@ -25,6 +25,10 @@ button { cursor: pointer; }
 .net-pill.off .dot { background: var(--c-yellow); }
 .source { color: var(--on-night-2); text-decoration: none; font-weight: 600; }
 .source:hover { color: var(--on-night); }
+.lang { display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--glass); }
+.lang button { border: 0; background: none; color: var(--on-night-2); font: 600 11px var(--font-data); padding: 4px 7px; border-radius: 6px; cursor: pointer; }
+.lang button:hover { color: var(--on-night); }
+.lang button[aria-pressed='true'] { background: var(--on-night); color: var(--night); }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 6px; padding: 7px 12px; font-weight: 600; text-decoration: none; background: var(--chip); color: var(--ink); white-space: nowrap; }
 .btn:hover { background: var(--chip-2); }
@@ -79,7 +83,8 @@ button { cursor: pointer; }
   .topbar { gap: 8px; padding: 0 10px; }
   .topbar nav { overflow-x: auto; }
   .topbar nav a { padding: 6px 7px; font-size: 13px; }
-  .net-pill, .source { display: none; }
+  .net-pill, .source, .logo-word { display: none; }
+  .lang button { padding: 4px 5px; }
   .saved { display: none; }
   .tip { left: 12px; right: 12px; width: auto; }
   .sheet { padding: 20px 18px; }

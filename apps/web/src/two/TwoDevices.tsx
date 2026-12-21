@@ -3,16 +3,13 @@ import type { Op, Side, Transfer } from '@twinboard/crdt';
 import { useEffect, useMemo, useState } from 'react';
 import { Board } from '../board/Board.tsx';
 import type { Mark } from '../board/Board.tsx';
-import { DEVICES, humanOp, humanWhy } from './human.ts';
+import { useLang } from '../i18n.ts';
+import { humanOp, humanWhy } from './human.ts';
 import { edit, frame, goOffline, initialDesk, isConverged, reconnect, stepTo } from './model.ts';
 import type { Desk } from './model.ts';
 import './two.css';
 
-const SPEEDS = [
-  { label: 'Slow', factor: 0.4 },
-  { label: 'Normal', factor: 1 },
-  { label: 'Fast', factor: 3 },
-] as const;
+const SPEEDS = [0.4, 1, 3] as const;
 const BASE_INTERVAL_MS = 1600;
 
 function marksFor(side: Side, current: Transfer | null): Map<string, Mark> {
@@ -32,6 +29,8 @@ function offlineEdits(desk: Desk): { side: Side; op: Op }[] {
 }
 
 export function TwoDevices() {
+  const { lang, t } = useLang();
+  const DEVICES = t.devices;
   const [desk, setDesk] = useState(initialDesk);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -57,27 +56,23 @@ export function TwoDevices() {
   const net = (side: Side) => {
     if (apart) {
       const waiting = pending.filter((p) => p.side === side).length;
-      return { cls: 'off', text: `offline · ${waiting} change${waiting === 1 ? '' : 's'} waiting` };
+      return { cls: 'off', text: t.two.netOffline(waiting) };
     }
-    if (converged) return { cls: 'on', text: 'online · up to date' };
+    if (converged) return { cls: 'on', text: t.two.netUpToDate };
     const left = side === 'A' ? f.pendingToA : f.pendingToB;
-    return { cls: 'sync', text: `syncing · ${left} to receive` };
+    return { cls: 'sync', text: t.two.netSyncing(left) };
   };
 
-  const hint = apart
-    ? 'Both went offline and kept editing, some of it on the same cards. You can edit either one too. Then bring them back online.'
-    : converged
-      ? 'Every change has crossed. Both devices now show the exact same board.'
-      : 'Changes cross one at a time. When two edits clash, a fixed rule settles it, the same way on both devices.';
+  const hint = apart ? t.two.hintApart : converged ? t.two.hintDone : t.two.hintSyncing;
 
   return (
     <main className="two">
       <div className="two-bar">
         <div className="two-intro">
-          <h1>Same board, two devices</h1>
+          <h1>{t.two.title}</h1>
           <p>{hint}</p>
         </div>
-        <div className="controls" role="toolbar" aria-label="Sync controls">
+        <div className="controls" role="toolbar" aria-label={t.two.controls}>
           {apart ? (
             <button
               type="button"
@@ -88,11 +83,11 @@ export function TwoDevices() {
               }}
               disabled={pending.length === 0}
             >
-              Bring both online
+              {t.two.bringOnline}
             </button>
           ) : converged ? (
             <button type="button" className="btn white" onClick={() => setDesk(goOffline)}>
-              Go offline again
+              {t.two.offlineAgain}
             </button>
           ) : (
             <>
@@ -105,10 +100,10 @@ export function TwoDevices() {
                   setDesk((d) => stepTo(d, d.step - 1));
                 }}
               >
-                Back
+                {t.two.back}
               </button>
               <button type="button" className="btn white" onClick={() => setPlaying(!running)}>
-                {running ? 'Pause' : 'Play'}
+                {running ? t.two.pause : t.two.play}
               </button>
               <button
                 type="button"
@@ -118,12 +113,12 @@ export function TwoDevices() {
                   setDesk((d) => stepTo(d, d.step + 1));
                 }}
               >
-                Next
+                {t.two.next}
               </button>
-              <span className="speeds" role="radiogroup" aria-label="Speed">
-                {SPEEDS.map((s) => (
-                  <button key={s.label} type="button" role="radio" aria-checked={s.factor === speed} className={`btn glass small${s.factor === speed ? ' on' : ''}`} onClick={() => setSpeed(s.factor)}>
-                    {s.label}
+              <span className="speeds" role="radiogroup" aria-label={t.two.speed}>
+                {SPEEDS.map((factor, i) => (
+                  <button key={factor} type="button" role="radio" aria-checked={factor === speed} className={`btn glass small${factor === speed ? ' on' : ''}`} onClick={() => setSpeed(factor)}>
+                    {t.two.speeds[i]}
                   </button>
                 ))}
               </span>
@@ -137,7 +132,7 @@ export function TwoDevices() {
               setDesk(initialDesk());
             }}
           >
-            Start over
+            {t.two.startOver}
           </button>
         </div>
       </div>
@@ -162,7 +157,7 @@ export function TwoDevices() {
               <div className="device-screen">
                 <Board
                   view={view}
-                  label={`Board on the ${DEVICES[side]}`}
+                  label={t.two.boardOn(DEVICES[side])}
                   compact
                   where={DEVICES[side]}
                   authorName={device}
@@ -174,16 +169,16 @@ export function TwoDevices() {
           );
         })}
 
-        <aside className="feed" aria-label="What happens to each change">
+        <aside className="feed" aria-label={t.two.feed}>
           {apart ? (
             <>
-              <h2>Waiting to sync · {pending.length}</h2>
+              <h2>{t.two.waiting(pending.length)}</h2>
               <ol>
                 {pending.map(({ side, op }) => (
                   <li key={op.id} className="event">
                     <span className={`who who-${side}`}>{DEVICES[side][0]}</span>
                     <span>
-                      <b>{DEVICES[side]}</b> {humanOp(op, known)}
+                      <b>{DEVICES[side]}</b> {humanOp(op, known, lang)}
                     </span>
                   </li>
                 ))}
@@ -191,18 +186,18 @@ export function TwoDevices() {
             </>
           ) : (
             <>
-              <h2>{converged ? `All ${desk.plan.length} changes synced` : `Syncing · ${desk.step} of ${desk.plan.length}`}</h2>
+              <h2>{converged ? t.two.allSynced(desk.plan.length) : t.two.syncing(desk.step, desk.plan.length)}</h2>
               {converged && (
-                <p className="match" title={`Both boards have the state hash ${f.hashA}`}>
-                  Same board on both devices
+                <p className="match" title={t.two.hashTitle(f.hashA)}>
+                  {t.two.same}
                 </p>
               )}
               <ol>
-                {desk.plan.map((t, i) => {
+                {desk.plan.map((tr, i) => {
                   const state = i + 1 === desk.step ? 'now' : i + 1 > desk.step ? 'waiting' : 'done';
-                  const why = state === 'waiting' ? null : humanWhy(t, device);
+                  const why = state === 'waiting' ? null : humanWhy(tr, device, lang);
                   return (
-                    <li key={t.op.id} className={`event ${state}`}>
+                    <li key={tr.op.id} className={`event ${state}`}>
                       <button
                         type="button"
                         className="event-hit"
@@ -210,14 +205,14 @@ export function TwoDevices() {
                           pause();
                           setDesk((d) => stepTo(d, i + 1));
                         }}
-                        aria-label={`Go to change ${i + 1}`}
+                        aria-label={t.two.goTo(i + 1)}
                       />
-                      <span className={`who who-${t.from}`}>{DEVICES[t.from][0]}</span>
+                      <span className={`who who-${tr.from}`}>{DEVICES[tr.from][0]}</span>
                       <span>
-                        <b>{DEVICES[t.from]}</b> {humanOp(t.op, known)}
+                        <b>{DEVICES[tr.from]}</b> {humanOp(tr.op, known, lang)}
                         {state !== 'waiting' && (
-                          <span className={`outcome ${t.outcome}`}>
-                            {t.outcome === 'clean' ? `arrived on the ${DEVICES[t.to]}, nothing to settle` : t.outcome === 'won' ? `kept · ${why}` : `overwritten · ${why}`}
+                          <span className={`outcome ${tr.outcome}`}>
+                            {tr.outcome === 'clean' ? t.two.clean(DEVICES[tr.to]) : tr.outcome === 'won' ? `${t.two.kept} · ${why}` : `${t.two.overwritten} · ${why}`}
                           </span>
                         )}
                       </span>
