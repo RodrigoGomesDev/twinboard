@@ -6,3 +6,4 @@ export { canonicalJson, fold, liveTags, stateHash } from './fold.ts';
 export type { BoardState, Comment, Entity, Register, TagAdd, TagRemove } from './fold.ts';
 export { createReplica, randomReplicaId } from './replica.ts';
 export type { Edit, ReceiveResult, Replica, ReplicaOptions, VersionVector } from './replica.ts';
+export { keyBetween, keysAfter, midpoint } from './keys.ts';
