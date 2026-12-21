@@ -146,7 +146,7 @@ export function Board({ view, label, onAction, marks, compact = false }: BoardPr
           </ul>
         </details>
       )}
-      {selectedCard && <CardDetail card={selectedCard} view={view} onAction={onAction} onClose={() => setSelected(null)} />}
+      {selectedCard && <CardDetail key={selectedCard.id} card={selectedCard} view={view} onAction={onAction} onClose={() => setSelected(null)} />}
       <p className="sr-only" aria-live="assertive">
         {announce}
       </p>
