@@ -1,0 +1,11 @@
+{
+  "name": "@twinboard/crdt",
+  "version": "0.1.0",
+  "description": "The board's CRDT: hybrid logical clock, registers, add-wins labels, order keys and a pure fold. No runtime dependencies.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
