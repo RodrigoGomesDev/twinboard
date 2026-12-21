@@ -1,4 +1,5 @@
 import { About } from './About.tsx';
+import { BoardPage } from './BoardPage.tsx';
 import { useRoute } from './router.ts';
 
 export function App() {
@@ -15,7 +16,7 @@ export function App() {
         <span className="spacer" />
         <a className="muted" href="https://github.com/RodrigoGomesDev/twinboard">Source</a>
       </header>
-      {route.name === 'about' ? <About /> : <main className="page">Coming next.</main>}
+      {route.name === 'about' ? <About /> : route.name === 'board' ? <BoardPage key={route.board} /> : <main className="page">Coming next.</main>}
     </>
   );
 }

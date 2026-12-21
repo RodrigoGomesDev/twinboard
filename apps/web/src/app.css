@@ -28,3 +28,7 @@ button { cursor: pointer; }
 .prose h2 { font-size: 16px; margin-top: 24px; }
 .prose table { border-collapse: collapse; }
 .prose td, .prose th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+
+.board-page { display: flex; flex-direction: column; gap: 10px; max-width: 1100px; }
+.board-head { display: flex; align-items: baseline; gap: 12px; }
+.board-head h1 { font-size: 18px; margin: 0; }
