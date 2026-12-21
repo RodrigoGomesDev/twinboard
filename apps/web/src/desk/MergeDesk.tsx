@@ -96,20 +96,25 @@ export function MergeDesk() {
         <Pane side="A" replica={desk.replicas.A} hash={f.hashA} equal={f.hashA === f.hashB}>
           <Board view={viewA} label="Copy A" compact marks={marksFor('A', f.current)} {...(apart ? { onAction: (a) => setDesk((d) => edit(d, 'A', viewA, a)) } : {})} />
         </Pane>
-        <div className="link" aria-hidden>
-          {f.current && (
+        <div className={`link${apart ? ' cut' : ''}`} aria-hidden>
+          <span className="wire" />
+          {f.current ? (
             <span key={desk.step} className={`packet to-${f.current.to}`}>
               op {desk.step}
+              <small>
+                {f.current.from} to {f.current.to}
+              </small>
             </span>
+          ) : (
+            <span className="packet idle">{apart ? 'off' : converged ? 'synced' : 'ready'}</span>
           )}
-          <span className={`wire${apart ? ' cut' : ''}`} />
         </div>
         <Pane side="B" replica={desk.replicas.B} hash={f.hashB} equal={f.hashA === f.hashB}>
           <Board view={viewB} label="Copy B" compact marks={marksFor('B', f.current)} {...(apart ? { onAction: (a) => setDesk((d) => edit(d, 'B', viewB, a)) } : {})} />
         </Pane>
       </div>
 
-      {f.current && f.current.reasons.length > 0 && <Decision transfer={f.current} known={known} names={desk.names} />}
+      {f.current && f.current.reasons.length > 0 && <Decision step={desk.step} total={desk.plan.length} transfer={f.current} known={known} names={desk.names} />}
 
       {desk.phase === 'merging' && (
         <section className="log" aria-label="Operations crossing the link">
@@ -152,14 +157,14 @@ export function MergeDesk() {
 
 function Pane({ side, replica, hash, equal, children }: { side: Side; replica: string; hash: string; equal: boolean; children: React.ReactNode }) {
   return (
-    <section className="pane" aria-label={`Copy ${side}`}>
+    <section className={`pane pane-${side}`} aria-label={`Copy ${side}`}>
       <header className="pane-head">
-        <strong>Copy {side}</strong>
+        <h2>Copy {side}</h2>
         <span className="mono muted">replica {replica}</span>
         <span className="spacer" />
         <span className={`hash mono${equal ? ' equal' : ''}`} title={hash}>
           state {shortHash(hash)}
-          {equal ? ' (equal)' : ''}
+          {equal ? ' · same' : ''}
         </span>
       </header>
       {children}
@@ -167,23 +172,28 @@ function Pane({ side, replica, hash, equal, children }: { side: Side; replica: s
   );
 }
 
-function Decision({ transfer, known, names }: { transfer: Transfer; known: ReturnType<typeof fold>; names: (r: string) => string }) {
+function Decision({ step, total, transfer, known, names }: { step: number; total: number; transfer: Transfer; known: ReturnType<typeof fold>; names: (r: string) => string }) {
   return (
     <section className="decision" aria-live="polite" aria-label="Conflict decided">
-      {transfer.reasons.map((reason) => (
-        <div key={reason.loser.id + reason.winner.id}>
-          <h2>{RULE_TITLES[reason.rule]}</h2>
-          <p className="won mono">
-            {names(reason.winner.replica)} {clock(reason.winner)} {describeOp(reason.winner, known)}
-          </p>
-          <p className="lost mono">
-            <s>
-              {names(reason.loser.replica)} {clock(reason.loser)} {describeOp(reason.loser, known)}
-            </s>
-          </p>
-          <p className="why">{reason.text}</p>
-        </div>
-      ))}
+      <span className="step mono">
+        {step}/{total}
+      </span>
+      <div className="reasons">
+        {transfer.reasons.map((reason) => (
+          <div key={reason.loser.id + reason.winner.id}>
+            <h2>{RULE_TITLES[reason.rule]}</h2>
+            <p className="won mono">
+              {names(reason.winner.replica)} {clock(reason.winner)} {describeOp(reason.winner, known)}
+            </p>
+            <p className="lost mono">
+              <s>
+                {names(reason.loser.replica)} {clock(reason.loser)} {describeOp(reason.loser, known)}
+              </s>
+            </p>
+            <p className="why">{reason.text}</p>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
