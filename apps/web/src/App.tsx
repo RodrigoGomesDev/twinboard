@@ -8,14 +8,20 @@ export function App() {
   return (
     <>
       <header className="topbar">
-        <span className="name">twinboard</span>
+        <a className="logo" href="#/" aria-label="twinboard, merge desk">
+          <i aria-hidden>
+            <b />
+            <b />
+          </i>
+          twinboard
+        </a>
         <nav aria-label="Main">
           <a href="#/" aria-current={route.name === 'home' ? 'page' : undefined}>Merge desk</a>
           <a href="#/b/main" aria-current={route.name === 'board' ? 'page' : undefined}>My board</a>
           <a href="#/about" aria-current={route.name === 'about' ? 'page' : undefined}>How it works</a>
         </nav>
         <span className="spacer" />
-        <a className="muted" href="https://github.com/RodrigoGomesDev/twinboard">Source</a>
+        <a className="source" href="https://github.com/RodrigoGomesDev/twinboard">Source</a>
       </header>
       {route.name === 'about' ? <About /> : route.name === 'board' ? <BoardPage key={route.board} board={route.board} /> : <MergeDesk />}
     </>
