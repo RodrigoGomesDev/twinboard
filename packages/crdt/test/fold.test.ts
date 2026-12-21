@@ -13,7 +13,7 @@ const create = op('a', 1, at(100, 'a'), { kind: 'create', entity: 'card', target
 
 describe('fold: field registers', () => {
   it('builds entities from create ops', () => {
-    expect(fold([create]).entities).toEqual({ c1: { id: 'c1', kind: 'card', fields: { points: 3, title: 'Fix login' } } });
+    expect(fold([create]).entities).toEqual({ c1: { id: 'c1', kind: 'card', fields: { points: 3, title: 'Fix login' }, labels: [], comments: [] } });
   });
 
   it('the highest HLC wins a field, whatever the delivery order', () => {
