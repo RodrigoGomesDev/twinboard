@@ -19,6 +19,9 @@ export interface CardView {
   readonly title: string;
   readonly type: string;
   readonly points: number | null;
+  /** Member initials, e.g. "AN", or null when nobody is assigned. */
+  readonly assignee: string | null;
+  readonly description: string;
   readonly labels: readonly string[];
   readonly comments: readonly Comment[];
   readonly position: Position;
@@ -54,6 +57,8 @@ export function cardView(entity: Entity): CardView {
     title: str(f.title),
     type: str(f.type, 'task'),
     points: typeof f.points === 'number' ? f.points : null,
+    assignee: typeof f.assignee === 'string' && f.assignee !== '' ? f.assignee : null,
+    description: str(f.description),
     labels: entity.labels,
     comments: entity.comments,
     position,
@@ -111,6 +116,7 @@ export interface NewCard {
   readonly ref?: string;
   readonly type?: string;
   readonly points?: number;
+  readonly assignee?: string;
   /** Position in the column; defaults to the end. */
   readonly index?: number;
 }
@@ -123,6 +129,7 @@ export function createCard(replica: Replica, card: NewCard): Op {
   if (card.ref !== undefined) value.ref = card.ref;
   if (card.type !== undefined) value.type = card.type;
   if (card.points !== undefined) value.points = card.points;
+  if (card.assignee !== undefined) value.assignee = card.assignee;
   return replica.apply({ kind: 'create', entity: 'card', target: card.id, value });
 }
 
