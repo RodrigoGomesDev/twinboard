@@ -1,5 +1,6 @@
 import type { BoardView, CardView } from '@twinboard/crdt';
 import { useEffect, useRef, useState } from 'react';
+import { useLang } from '../i18n.ts';
 import { MEMBERS, member } from '../members.ts';
 import { Avatar } from '../ui.tsx';
 import type { BoardAction } from './actions.ts';
@@ -20,6 +21,7 @@ interface Props {
 
 /** The card editor, a dialog over the board like Trello's card back. Every change is one op, applied right away. */
 export function CardModal({ card, view, where, onAction, onClose, authorName }: Props) {
+  const { t } = useLang();
   const [title, setTitle] = useState(card.title);
   const [description, setDescription] = useState(card.description);
   const [note, setNote] = useState('');
@@ -49,7 +51,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label={`${card.ref} ${card.title}`} tabIndex={-1}>
         <div className={`modal-band type-${typeOf(card.type)}`} />
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+        <button type="button" className="modal-close" onClick={onClose} aria-label={t.card.close}>
           ×
         </button>
         <header className="modal-head">
@@ -60,14 +62,14 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
             onChange={(e) => setTitle(e.target.value)}
             onBlur={saveTitle}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            aria-label="Title"
+            aria-label={t.card.title}
           />
           <p className="modal-sub">
             <span className="ref">
               <TypeTile type={card.type} /> {card.ref}
             </span>
-            {deleted ? ' · deleted' : column ? ` · in list ${column.title}` : ''}
-            {where ? ` · on ${where}` : ''}
+            {deleted ? ` · ${t.card.deleted}` : column ? ` · ${t.card.inList(column.title)}` : ''}
+            {where ? ` · ${t.card.on(where)}` : ''}
           </p>
         </header>
 
@@ -75,7 +77,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
           <div className="modal-main">
             <section className="field-row">
               <div>
-                <h4>Members</h4>
+                <h4>{t.card.members}</h4>
                 <div className="members">
                   {MEMBERS.map((m) => (
                     <button
@@ -85,7 +87,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
                       disabled={!editable}
                       onClick={() => set('assignee', card.assignee === m.id ? '' : m.id)}
                       aria-pressed={card.assignee === m.id}
-                      title={card.assignee === m.id ? `Unassign ${m.name}` : `Assign to ${m.name}`}
+                      title={card.assignee === m.id ? t.card.unassign(m.name) : t.card.assign(m.name)}
                     >
                       <Avatar id={m.id} size={30} />
                     </button>
@@ -93,7 +95,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
                 </div>
               </div>
               <div>
-                <h4>Labels</h4>
+                <h4>{t.card.labels}</h4>
                 <div className="label-picks">
                   {[...new Set([...LABELS, ...card.labels])].map((label) => {
                     const on = card.labels.includes(label);
@@ -115,21 +117,21 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
             </section>
 
             <section>
-              <h4>Description</h4>
+              <h4>{t.card.description}</h4>
               <textarea
                 className="description"
                 value={description}
                 disabled={!editable}
                 rows={4}
-                placeholder="Add a more detailed description..."
+                placeholder={t.card.descriptionPlaceholder}
                 onChange={(e) => setDescription(e.target.value)}
                 onBlur={() => description !== card.description && set('description', description)}
-                aria-label="Description"
+                aria-label={t.card.description}
               />
             </section>
 
             <section>
-              <h4>Activity</h4>
+              <h4>{t.card.activity}</h4>
               {editable && (
                 <form
                   className="comment-form"
@@ -139,9 +141,9 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
                     setNote('');
                   }}
                 >
-                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Write a comment..." aria-label="Comment" />
+                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.card.commentPlaceholder} aria-label={t.card.comment} />
                   <button className="btn blue" disabled={!note.trim()}>
-                    Save
+                    {t.card.save}
                   </button>
                 </form>
               )}
@@ -152,20 +154,20 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
                     <span className="comment-text">{c.text}</span>
                   </li>
                 ))}
-                {card.comments.length === 0 && <li className="muted">No comments yet.</li>}
+                {card.comments.length === 0 && <li className="muted">{t.card.noComments}</li>}
               </ol>
             </section>
           </div>
 
           <aside className="modal-side">
             <label>
-              <h4>List</h4>
+              <h4>{t.card.list}</h4>
               <select
                 value={column?.id ?? ''}
                 disabled={!editable || deleted}
                 onChange={(e) => onAction?.({ type: 'move', card: card.id, column: e.target.value, index: Number.MAX_SAFE_INTEGER })}
               >
-                {deleted && <option value="">(deleted)</option>}
+                {deleted && <option value="">{t.card.deletedOption}</option>}
                 {view.columns.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
@@ -174,27 +176,29 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
               </select>
             </label>
             <label>
-              <h4>Type</h4>
+              <h4>{t.card.type}</h4>
               <select value={card.type} disabled={!editable} onChange={(e) => set('type', e.target.value)}>
-                {TYPES.map((t) => (
-                  <option key={t}>{t}</option>
+                {TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {t.card.types[type] ?? type}
+                  </option>
                 ))}
               </select>
             </label>
             <label>
-              <h4>Points</h4>
+              <h4>{t.card.points}</h4>
               <select value={card.points ?? ''} disabled={!editable} onChange={(e) => set('points', e.target.value === '' ? null : Number(e.target.value))}>
-                <option value="">none</option>
+                <option value="">{t.card.none}</option>
                 {POINTS.map((p) => (
                   <option key={p}>{p}</option>
                 ))}
               </select>
             </label>
-            {card.assignee && <p className="muted small">Assigned to {member(card.assignee)!.name}</p>}
+            {card.assignee && <p className="muted small">{t.card.assignedTo(member(card.assignee)!.name)}</p>}
             {editable &&
               (deleted ? (
                 <button type="button" className="btn wide" onClick={() => onAction({ type: 'restore', card: card.id })}>
-                  Restore card
+                  {t.card.restore}
                 </button>
               ) : (
                 <button
@@ -205,7 +209,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
                     onClose();
                   }}
                 >
-                  Delete card
+                  {t.card.delete}
                 </button>
               ))}
           </aside>

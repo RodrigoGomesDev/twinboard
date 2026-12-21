@@ -21,9 +21,9 @@ describe('plain sentences for the two-device view', () => {
 
   it('explains each conflict from the side of the change that arrived', () => {
     const move = plan.find((t) => t.op.kind === 'move' && t.from === 'B')!;
-    expect(humanWhy(move, device)).toBe('Laptop had moved it 1.1 s earlier. A card has one place: the later move wins, and the card is never duplicated.');
+    expect(humanWhy(move, device)).toBe('Laptop had moved it 1.1\u00a0s earlier. A card has one place: the later move wins, and the card is never duplicated.');
     const title = plan.find((t) => t.op.kind === 'set' && t.op.field === 'title' && t.from === 'A')!;
-    expect(humanWhy(title, device)).toBe('Phone changed it 5.3 s later. The newest edit wins, so this one is overwritten.');
+    expect(humanWhy(title, device)).toBe('Phone changed it 5.3\u00a0s later. The newest edit wins, so this one is overwritten.');
     const remove = plan.find((t) => t.op.kind === 'tag-')!;
     expect(humanWhy(remove, device)).toBe('Laptop added "blocked" at the same time. Adding wins, so the label stays.');
     const comment = plan.find((t) => t.op.kind === 'append')!;
@@ -33,6 +33,17 @@ describe('plain sentences for the two-device view', () => {
 
   it('formats the time between two edits', () => {
     const [x, y] = [s.a.at(-1)!, s.b.at(-1)!];
-    expect(gap(x, y)).toMatch(/^\d+(\.\d)? (s|min)$/);
+    expect(gap(x, y)).toMatch(/^\d+(\.\d)?\u00a0(s|min)$/);
+  });
+
+  it('says the same in Portuguese', () => {
+    const devicePt = (r: string) => (s.names(r) === 'A' ? 'Notebook' : 'Celular');
+    const lines = plan.map((t) => humanOp(t.op, known, 'pt'));
+    expect(lines).toContain('renomeou TB-14 para "Export board as CSV and JSON"');
+    expect(lines).toContain('moveu TB-12 para Review');
+    expect(lines).toContain('excluiu TB-9');
+    const move = plan.find((t) => t.op.kind === 'move' && t.from === 'B')!;
+    expect(humanWhy(move, devicePt, 'pt')).toBe('O Notebook tinha movido 1,1\u00a0s antes. Um card fica em um lugar só: o movimento mais recente vence, e o card nunca é duplicado.');
   });
 });
+

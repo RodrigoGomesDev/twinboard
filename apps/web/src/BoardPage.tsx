@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { applyAction } from './board/actions.ts';
 import type { BoardAction } from './board/actions.ts';
 import { Board } from './board/Board.tsx';
+import { useLang } from './i18n.ts';
 import { MEMBERS } from './members.ts';
 import { seedStarterBoard } from './starter.ts';
 import { appendOps, clearBoard, loadBoard, saveReplicaId } from './store.ts';
@@ -30,6 +31,7 @@ export function BoardPage({ board }: { board: string }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tip, setTip] = useState(() => localStorage.getItem(TIP_KEY) === null);
+  const { t } = useLang();
 
   useEffect(() => {
     let live = true;
@@ -42,8 +44,8 @@ export function BoardPage({ board }: { board: string }) {
     };
   }, [board]);
 
-  if (error) return <main className="board-page center">Could not open the local database: {error}</main>;
-  if (!loaded) return <main className="board-page center">Loading your board...</main>;
+  if (error) return <main className="board-page center">{t.page.dbError} {error}</main>;
+  if (!loaded) return <main className="board-page center">{t.page.loading}</main>;
   const { replica, view } = loaded;
 
   function onAction(action: BoardAction) {
@@ -53,7 +55,7 @@ export function BoardPage({ board }: { board: string }) {
   }
 
   async function reset() {
-    if (!window.confirm('Start over? Your changes to this board in this browser will be erased.')) return;
+    if (!window.confirm(t.page.confirmReset)) return;
     await clearBoard(board);
     const fresh = await openLocalBoard(board);
     setLoaded({ replica: fresh, view: boardView(fresh.state()) });
@@ -63,25 +65,25 @@ export function BoardPage({ board }: { board: string }) {
     <main className="board-page">
       <div className="board-bar">
         <h1>{view.title}</h1>
-        <span className="team" aria-label="Members">
+        <span className="team" aria-label={t.page.members}>
           {MEMBERS.map((m) => (
             <Avatar key={m.id} id={m.id} size={28} />
           ))}
         </span>
         <span className="spacer" />
-        <span className="saved">{replica.ops().length} changes saved in this browser</span>
+        <span className="saved">{t.page.saved(replica.ops().length)}</span>
         <button type="button" className="btn glass" onClick={() => void reset()}>
-          Start over
+          {t.page.startOver}
         </button>
         <a className="btn white" href="#/two">
-          See it on two devices
+          {t.page.seeTwo}
         </a>
       </div>
       <Board view={view} label={view.title} onAction={onAction} />
       {tip && (
-        <aside className="tip" aria-label="Tip">
-          <strong>Try it offline</strong>
-          <p>Turn your wifi off and keep editing. Every change is saved in this browser, and a reload brings the board back as you left it.</p>
+        <aside className="tip" aria-label={t.page.tipLabel}>
+          <strong>{t.page.tipTitle}</strong>
+          <p>{t.page.tipText}</p>
           <button
             type="button"
             className="btn white"
@@ -90,7 +92,7 @@ export function BoardPage({ board }: { board: string }) {
               setTip(false);
             }}
           >
-            Got it
+            {t.page.gotIt}
           </button>
         </aside>
       )}

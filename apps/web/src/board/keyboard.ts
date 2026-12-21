@@ -1,4 +1,6 @@
 import type { BoardView } from '@twinboard/crdt';
+import { DICTS } from '../i18n.ts';
+import type { Lang } from '../i18n.ts';
 
 /** Where a card picked up with the keyboard would land. `index` counts the column's cards without the moving one. */
 export interface Target {
@@ -35,8 +37,8 @@ export function nudge(view: BoardView, target: Target, direction: Direction): Ta
   return { ...target, column: next, index: Math.min(target.index, size) };
 }
 
-export function describeTarget(view: BoardView, target: Target): string {
+export function describeTarget(view: BoardView, target: Target, lang: Lang = 'en'): string {
   const column = view.columns.find((c) => c.id === target.column);
   const size = others(view, target.column, target.card).length + 1;
-  return `${column?.title ?? 'column'}, position ${target.index + 1} of ${size}`;
+  return DICTS[lang].board.position(column?.title ?? '?', target.index + 1, size);
 }
