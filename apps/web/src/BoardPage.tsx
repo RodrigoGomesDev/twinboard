@@ -63,11 +63,11 @@ export function BoardPage({ board }: { board: string }) {
     <main className="page board-page">
       <div className="board-head">
         <h1>{view.title}</h1>
-        <span className="muted mono">
+        <span className="meta mono">
           replica {replica.id} · {replica.ops().length} ops saved in this browser · {online ? 'online' : 'offline'}
         </span>
         <span className="spacer" />
-        <button className="btn small" onClick={() => void reset()}>
+        <button className="btn" onClick={() => void reset()}>
           Start over
         </button>
       </div>

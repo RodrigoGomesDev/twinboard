@@ -1,53 +1,63 @@
 /*
- * Design tokens. The visual identity is not picked yet: every color, font and radius in the app comes from these
- * variables, so the chosen direction will be one file that overrides them.
+ * Visual identity: "twin colors". Each copy of the board owns a color, pink for A and teal for B, and the app is
+ * a Trello-style board on top: light lists, white cards with covers and colored labels, a dark bar for the controls.
+ * Every color, font and radius in the app comes from these variables.
  */
 :root {
-  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-data: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --text-size: 14px;
-  --radius: 4px;
+  --radius: 8px;
+  --radius-list: 12px;
 
-  --surface: #ffffff;
-  --surface-2: #f5f5f5;
-  --surface-3: #ebebeb;
-  --ink: #1a1a1a;
-  --ink-2: #555555;
-  --ink-3: #8a8a8a;
-  --line: #d6d6d6;
-  --line-2: #e6e6e6;
-  --accent: #2456c8;
-  --accent-ink: #ffffff;
-  --focus: #2456c8;
+  /* The two copies. */
+  --copy-a: #ef476f;
+  --copy-a-deep: #c9264f;
+  --copy-b: #16b8a5;
+  --copy-b-deep: #0e8a7b;
 
-  --won: #1d7a3a;
-  --won-bg: #e5f4e9;
-  --lost: #b42318;
-  --lost-bg: #fdecea;
-  --conflict: #8a6100;
-  --conflict-bg: #fff6d6;
-  --arrived-bg: #e8eefc;
-}
+  /* Chrome: the dark bar, the page behind the boards. */
+  --night: #101820;
+  --night-2: #1b2631;
+  --night-3: #2a3744;
+  --on-night: #ffffff;
+  --on-night-2: #c5cbd6;
+  --on-night-3: #8a96a8;
+  --glass: #ffffff26;
+  --glass-2: #ffffff40;
+  --shade: #00000033;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #1b1b1b;
-    --surface-2: #232323;
-    --surface-3: #2e2e2e;
-    --ink: #ececec;
-    --ink-2: #b0b0b0;
-    --ink-3: #808080;
-    --line: #3a3a3a;
-    --line-2: #2f2f2f;
-    --accent: #7aa2f7;
-    --accent-ink: #111111;
-    --focus: #7aa2f7;
-    --won: #6fcf8a;
-    --won-bg: #1f3326;
-    --lost: #f28b82;
-    --lost-bg: #3a2220;
-    --conflict: #e6c15a;
-    --conflict-bg: #3a3218;
-    --arrived-bg: #1f2a40;
-  }
+  /* Lists and cards. */
+  --list: #f1f2f4;
+  --card: #ffffff;
+  --ink: #172b4d;
+  --ink-2: #44546f;
+  --ink-3: #626f86;
+  --ink-4: #8590a2;
+  --chip: #091e420f;
+  --card-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  --list-shadow: 0 1px 1px #091e4240;
+  --accent: #0c66e4;
+  --focus: #388bff;
+
+  /* Merge outcomes. */
+  --won: #1f845a;
+  --won-soft: #7ee2d2;
+  --lost: #c9372c;
+  --lost-soft: #ffa69b;
+
+  /* Label colors, Trello-like: soft fill, dark text. */
+  --label-red: #ffd5d2;
+  --label-orange: #fedec8;
+  --label-yellow: #f8e6a0;
+  --label-green: #baf3db;
+  --label-sky: #c6edfb;
+  --label-blue: #cce0ff;
+  --label-purple: #dfd8fd;
+
+  /* Card covers by type. */
+  --cover-bug: #f87168;
+  --cover-story: #4bce97;
+  --cover-task: #579dff;
+  --cover-chore: #9fadbc;
 }
