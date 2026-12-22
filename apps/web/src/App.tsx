@@ -64,7 +64,7 @@ export function App() {
           {t.nav.source}
         </a>
       </header>
-      {route.name === 'how' ? <HowItWorks /> : route.name === 'two' ? <TwoDevices /> : <BoardPage key={route.board} board={route.board} />}
+      {route.name === 'how' ? <HowItWorks /> : route.name === 'two' ? <TwoDevices /> : <BoardPage key={route.board} board={route.board} query={route.query} />}
     </LangContext>
   );
 }

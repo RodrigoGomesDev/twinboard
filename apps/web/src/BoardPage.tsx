@@ -4,11 +4,13 @@ import { useEffect, useState } from 'react';
 import { applyAction } from './board/actions.ts';
 import type { BoardAction } from './board/actions.ts';
 import { Board } from './board/Board.tsx';
+import { formatFilter, parseFilter } from './board/filter.ts';
+import type { CardFilter } from './board/filter.ts';
+import { FilterBar } from './board/FilterMenu.tsx';
 import { useLang } from './i18n.ts';
-import { MEMBERS } from './members.ts';
 import { seedStarterBoard } from './starter.ts';
 import { appendOps, clearBoard, loadBoard, saveReplicaId } from './store.ts';
-import { Avatar } from './ui.tsx';
+import { boardHash } from './router.ts';
 
 /** `saved` counts ops whose IndexedDB write has completed, so the count on screen never runs ahead of the disk. */
 type Loaded = { replica: Replica; view: BoardView; saved: number };
@@ -28,11 +30,19 @@ async function openLocalBoard(board: string): Promise<Replica> {
   return replica;
 }
 
-export function BoardPage({ board }: { board: string }) {
+/** `query` is the hash after `?`; it holds the card filter, so a filtered board is a link. */
+export function BoardPage({ board, query }: { board: string; query: string }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tip, setTip] = useState(() => localStorage.getItem(TIP_KEY) === null);
   const { t } = useLang();
+  // The filter lives in the link. A click updates it in place; a link opened or typed arrives as a new `query`.
+  const [seen, setSeen] = useState(query);
+  const [filter, setFilterState] = useState(() => parseFilter(query));
+  if (seen !== query) {
+    setSeen(query);
+    setFilterState(parseFilter(query));
+  }
 
   useEffect(() => {
     let live = true;
@@ -48,6 +58,11 @@ export function BoardPage({ board }: { board: string }) {
   if (error) return <main className="board-page center">{t.page.dbError} {error}</main>;
   if (!loaded) return <main className="board-page center">{t.page.loading}</main>;
   const { replica, view } = loaded;
+  function setFilter(next: CardFilter) {
+    setFilterState(next);
+    // Rewrites the link in place: no navigation, no history entry per click, and the board never reloads.
+    window.history.replaceState(window.history.state, '', boardHash(board, formatFilter(next)));
+  }
 
   function onAction(action: BoardAction) {
     const op = applyAction(replica, view, action);
@@ -69,11 +84,7 @@ export function BoardPage({ board }: { board: string }) {
     <main className="board-page">
       <div className="board-bar">
         <h1>{view.title}</h1>
-        <span className="team" aria-label={t.page.members}>
-          {MEMBERS.map((m) => (
-            <Avatar key={m.id} id={m.id} size={28} />
-          ))}
-        </span>
+        <FilterBar view={view} filter={filter} onChange={setFilter} />
         <span className="spacer" />
         <span className="saved">{t.page.saved(loaded.saved)}</span>
         <button type="button" className="btn glass" onClick={() => void reset()}>
@@ -83,7 +94,7 @@ export function BoardPage({ board }: { board: string }) {
           {t.page.seeTwo}
         </a>
       </div>
-      <Board view={view} label={view.title} onAction={onAction} />
+      <Board view={view} label={view.title} onAction={onAction} filter={filter} />
       {tip && (
         <aside className="tip" aria-label={t.page.tipLabel}>
           <strong>{t.page.tipTitle}</strong>
