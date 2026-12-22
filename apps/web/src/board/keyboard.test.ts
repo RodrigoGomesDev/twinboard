@@ -1,6 +1,7 @@
-import { boardView, createBoard, createCard, createColumn, createReplica } from '@twinboard/crdt';
+import { addLabel, boardView, createBoard, createCard, createColumn, createReplica } from '@twinboard/crdt';
 import { describe, expect, it } from 'vitest';
 import { applyAction, nextRef } from './actions.ts';
+import { filterView, fullIndex } from './filter.ts';
 import { describeTarget, nudge, pickUp } from './keyboard.ts';
 
 function setup() {
@@ -46,5 +47,23 @@ describe('keyboard moves', () => {
     expect(nextRef(boardView(r.state()))).toBe('TB-8');
     applyAction(r, boardView(r.state()), { type: 'create', column: 'todo', title: 'New' }, () => 'n1');
     expect(boardView(r.state()).columns[0]!.cards.at(-1)).toMatchObject({ ref: 'TB-8', title: 'New' });
+  });
+
+  it('moves among filtered cards and drops in the right place in the whole list', () => {
+    const r = setup();
+    createCard(r, { id: 'd', column: 'todo', title: 'D', ref: 'TB-8' });
+    addLabel(r, 'a', 'ux');
+    addLabel(r, 'd', 'ux');
+    addLabel(r, 'c', 'ux');
+    const view = boardView(r.state());
+    const shown = filterView(view, { members: [], labels: ['ux'] });
+    // On screen To do shows A and D (B is hidden); pick C up in Doing and drop it between them.
+    let target = pickUp(shown, 'c')!;
+    target = nudge(shown, target, 'left');
+    target = nudge(shown, target, 'down');
+    expect(describeTarget(shown, target)).toBe('To do, position 2 of 3');
+    const index = fullIndex(view.columns[0]!.cards, shown.columns[0]!.cards, 'c', target.index);
+    applyAction(r, view, { type: 'move', card: 'c', column: target.column, index });
+    expect(boardView(r.state()).columns[0]!.cards.map((c) => c.id)).toEqual(['a', 'b', 'c', 'd']);
   });
 });

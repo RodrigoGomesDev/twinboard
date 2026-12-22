@@ -54,10 +54,24 @@ button { cursor: pointer; }
 /* The twin mark: a hard pink and teal split under the board bar, the same two bars as the logo. */
 .board-bar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--pink) 0 50%, #8ff0e2 50% 100%); }
 .board-bar h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
-.team { display: inline-flex; }
-.team { gap: 3px; }
-.team .avatar + .avatar { box-shadow: 0 0 0 2px var(--teal-deep); }
-.team .avatar:first-child { box-shadow: 0 0 0 2px var(--teal-deep); }
+.team { display: inline-flex; gap: 3px; }
+.team .avatar { box-shadow: 0 0 0 2px var(--teal-deep); }
+/* Team avatars are the quick member filter: picked ones get a white ring, the rest fade while a filter is on. */
+.member-toggle { border: 0; padding: 0; background: none; border-radius: var(--radius-tile); line-height: 0; }
+.member-toggle:hover .avatar { transform: translateY(-1px); }
+.team.filtering .member-toggle .avatar { opacity: 0.5; }
+.team.filtering .member-toggle[aria-pressed='true'] .avatar { opacity: 1; box-shadow: 0 0 0 2px #fff; }
+.filter { position: relative; }
+.filter-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--pink); color: #fff; font: 700 11px var(--font-data); }
+.filter-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; width: 264px; max-height: 70vh; overflow: auto; background: var(--card); color: var(--ink); border-radius: var(--radius); padding: 10px 12px 12px; box-shadow: 0 10px 30px #0006; border-top: 4px solid var(--pink); }
+.filter-menu fieldset { border: 0; margin: 0 0 8px; padding: 0; }
+.filter-menu legend { font: 600 11px var(--font-data); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); padding: 4px 0; }
+.filter-menu label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.filter-menu label:hover { background: var(--chip); }
+.filter-menu input { accent-color: var(--teal-deep); margin: 0; }
+.filter-menu .avatar.none { width: 22px; height: 22px; background: none; box-shadow: inset 0 0 0 1.5px var(--ink-4); }
+.filter-rule { margin: 4px 2px 0; color: var(--ink-3); }
+.matching { font: 600 12px var(--font-data); color: #fff; background: var(--shade); border-radius: 6px; padding: 4px 8px; }
 .saved { font-size: 13px; color: #ffffffd9; }
 .tip { position: fixed; right: 18px; bottom: 18px; width: 340px; background: var(--night); color: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 10px 30px #0006; z-index: 5; }
 .tip p { margin: 4px 0 10px; color: var(--on-night-2); font-size: 13px; }

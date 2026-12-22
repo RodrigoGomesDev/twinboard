@@ -5,6 +5,8 @@ import { useLang } from '../i18n.ts';
 import { Avatar, CommentIcon, TextIcon } from '../ui.tsx';
 import type { BoardAction } from './actions.ts';
 import { CardModal } from './CardModal.tsx';
+import { filterView, fullIndex, isActive, NO_FILTER } from './filter.ts';
+import type { CardFilter } from './filter.ts';
 import { labelColor } from './colors.ts';
 import { describeTarget, nudge, pickUp } from './keyboard.ts';
 import { TypeTile } from './TypeTile.tsx';
@@ -30,11 +32,13 @@ export interface BoardProps {
   readonly where?: string;
   /** Who made a comment, from its replica id. */
   readonly authorName?: (replica: string) => string;
+  /** Show only the matching cards. Moves still land in the right place among the hidden ones. */
+  readonly filter?: CardFilter;
 }
 
 const KEYS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
-export function Board({ view, label, onAction, marks, compact = false, where, authorName }: BoardProps) {
+export function Board({ view, label, onAction, marks, compact = false, where, authorName, filter = NO_FILTER }: BoardProps) {
   const { lang, t } = useLang();
   const [open, setOpen] = useState<string | null>(null);
   const [grab, setGrab] = useState<Target | null>(null);
@@ -44,6 +48,11 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
   const editable = onAction !== undefined;
 
   const allCards = view.columns.flatMap((c) => c.cards);
+  // Keyboard targets and drop indices count the cards on screen; `toFull` turns them into positions in the whole list.
+  const shown = filterView(view, filter);
+  const filtered = isActive(filter);
+  const toFull = (column: string, card: string, index: number) =>
+    fullIndex(view.columns.find((c) => c.id === column)?.cards ?? [], shown.columns.find((c) => c.id === column)?.cards ?? [], card, index);
   const openCard = allCards.find((c) => c.id === open) ?? view.deleted.find((c) => c.id === open) ?? null;
 
   function onCardKey(event: KeyboardEvent<HTMLButtonElement>, card: CardView) {
@@ -51,10 +60,10 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
     if (!grab) {
       if (event.key === ' ') {
         event.preventDefault();
-        const target = pickUp(view, card.id);
+        const target = pickUp(shown, card.id);
         if (target) {
           setGrab(target);
-          setAnnounce(t.board.picked(card.ref, describeTarget(view, target, lang)));
+          setAnnounce(t.board.picked(card.ref, describeTarget(shown, target, lang)));
         }
       }
       return;
@@ -62,13 +71,13 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
     const direction = KEYS[event.key];
     if (direction) {
       event.preventDefault();
-      const next = nudge(view, grab, direction);
+      const next = nudge(shown, grab, direction);
       setGrab(next);
-      setAnnounce(describeTarget(view, next, lang));
+      setAnnounce(describeTarget(shown, next, lang));
     } else if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
-      onAction({ type: 'move', card: grab.card, column: grab.column, index: grab.index });
-      setAnnounce(t.board.dropped(card.ref, describeTarget(view, grab, lang)));
+      onAction({ type: 'move', card: grab.card, column: grab.column, index: toFull(grab.column, grab.card, grab.index) });
+      setAnnounce(t.board.dropped(card.ref, describeTarget(shown, grab, lang)));
       setGrab(null);
       requestAnimationFrame(() => cardRefs.current.get(card.id)?.focus());
     } else if (event.key === 'Escape') {
@@ -78,6 +87,7 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
     }
   }
 
+  /** Where a dragged card lands among the cards on screen. */
   function dropIndex(event: DragEvent<HTMLElement>, column: string): number {
     const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-card]')].filter((el) => el.dataset.card !== dragging);
     const y = event.clientY;
@@ -85,13 +95,14 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
       const box = el.getBoundingClientRect();
       return y < box.top + box.height / 2;
     });
-    return index < 0 ? (view.columns.find((c) => c.id === column)?.cards.filter((c) => c.id !== dragging).length ?? 0) : index;
+    return index < 0 ? (shown.columns.find((c) => c.id === column)?.cards.filter((c) => c.id !== dragging).length ?? 0) : index;
   }
 
   return (
     <section className={`board${compact ? ' compact' : ''}`} aria-label={label}>
       <div className="lists">
-        {view.columns.map((column, index) => {
+        {shown.columns.map((column, index) => {
+          const total = view.columns[index]?.cards.length ?? column.cards.length;
           const grabbed = grab ? allCards.find((c) => c.id === grab.card) : undefined;
           const cards: { card: CardView; grabbed: boolean }[] = column.cards.filter((c) => c.id !== grab?.card).map((card) => ({ card, grabbed: false }));
           if (grab && grabbed && grab.column === column.id) cards.splice(grab.index, 0, { card: grabbed, grabbed: true });
@@ -105,14 +116,17 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
                 editable
                   ? (e) => {
                       e.preventDefault();
-                      if (dragging) onAction({ type: 'move', card: dragging, column: column.id, index: dropIndex(e, column.id) });
+                      if (dragging) onAction({ type: 'move', card: dragging, column: column.id, index: toFull(column.id, dragging, dropIndex(e, column.id)) });
                       setDragging(null);
                     }
                   : undefined
               }
             >
               <h3 className="list-title">
-                {column.title} <span className="count">{column.cards.length}</span>
+                {column.title}{' '}
+                <span className="count" title={filtered ? t.board.shownOf(column.cards.length, total) : undefined}>
+                  {filtered ? `${column.cards.length}/${total}` : column.cards.length}
+                </span>
                 {points(column.cards) > 0 && <span className="pts">{t.board.pts(points(column.cards))}</span>}
               </h3>
               <ol className="cards">
