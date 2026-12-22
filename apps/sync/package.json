@@ -1,0 +1,19 @@
+{
+  "name": "@twinboard/sync",
+  "version": "0.1.0",
+  "description": "The relay for shared boards: a Cloudflare Worker with one Durable Object per board.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@twinboard/crdt": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "wrangler": "^4.177.0"
+  }
+}

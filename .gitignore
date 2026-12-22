@@ -6,3 +6,4 @@ coverage
 .dev.vars
 test-results
 playwright-report
+.wrangler

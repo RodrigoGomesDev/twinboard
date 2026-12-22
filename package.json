@@ -23,7 +23,7 @@
     "preview": "npm run preview -w @twinboard/web",
     "test": "vitest run",
     "lint": "eslint .",
-    "typecheck": "tsc -p . && tsc -p packages/crdt && tsc -p apps/web",
+    "typecheck": "tsc -p . && tsc -p packages/crdt && tsc -p apps/web && tsc -p apps/sync",
     "check:crdt-deps": "node scripts/check-crdt-deps.mjs",
     "e2e": "playwright test"
   },
