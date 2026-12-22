@@ -10,7 +10,9 @@ back together, one change at a time, with every clash explained in a sentence.
 
 - **Board** (home): a team board with lists, cards, labels, members and points. Add cards and lists, drag cards
   between lists or move them with the keyboard, open a card to edit it. Every edit is an operation saved in
-  IndexedDB, so it works offline and survives a reload.
+  IndexedDB, so it works offline and survives a reload. Filter by member (click the team avatars) or by label (the
+  Filter menu); the filter is part of the link (`#/?member=AN&label=bug`), so a filtered board can be shared, and it
+  only changes what you see, never the board.
 - **Two devices** (`#/two`): the same board on a Laptop and a Phone that went offline and were edited apart, some of
   it on the same cards. Bring both online and step through the ten changes as they cross. The feed says what each
   change did and, for every clash, which one won and why. Both end with the same board. While they are apart you can
@@ -51,7 +53,8 @@ SHA-256 state hash.
 
 Playwright runs in CI against the production build: a new card, a keyboard move and a rename survive a reload; the
 two devices end with identical boards and the moved card in one list only; the replay page shows equal hashes; the
-language switch is remembered.
+language switch is remembered; a filter survives a reload through its link, and a card dropped while some cards are
+hidden lands next to the cards on screen (a drop position counts the visible cards, then maps to the whole list).
 
 ## How the two-device view works
 
