@@ -1,0 +1,100 @@
+import qrcode from 'qrcode-generator';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useLang } from '../i18n.ts';
+
+function Qr({ text }: { text: string }) {
+  const { path, size } = useMemo(() => {
+    const code = qrcode(0, 'M');
+    code.addData(text);
+    code.make();
+    const n = code.getModuleCount();
+    let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+    return { path: d, size: n };
+  }, [text]);
+  return (
+    <div className="qr">
+      <svg viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" role="img" aria-label="QR code">
+        <path d={path} fill="#101820" />
+      </svg>
+    </div>
+  );
+}
+
+interface Props {
+  /** The board's link, or null while it lives only in this browser. */
+  readonly url: string | null;
+  readonly onCreate: () => Promise<void>;
+  readonly onClose: () => void;
+}
+
+/** Puts the board online, then shows the link as a QR code for a phone camera. */
+export function ShareDialog({ url, onCreate, onClose }: Props) {
+  const { t } = useLang();
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const dialog = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const close = useEffectEvent(onClose);
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    dialog.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previous?.focus();
+    };
+  }, []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url!);
+      setCopied(true);
+    } catch {
+      field.current?.select();
+    }
+  }
+
+  return (
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={dialog} className="modal share" role="dialog" aria-modal="true" aria-label={t.share.title} tabIndex={-1}>
+        <button type="button" className="modal-close" onClick={onClose} aria-label={t.share.close}>
+          ×
+        </button>
+        <div className="share-body">
+          <h2>{url ? t.share.scan : t.share.title}</h2>
+          {url ? (
+            <>
+              <Qr text={url} />
+              <p>{t.share.ready}</p>
+              <span className="share-link">
+                <input ref={field} readOnly value={url} aria-label={t.share.link} onFocus={(e) => e.target.select()} />
+                <button type="button" className="btn blue" onClick={() => void copy()}>
+                  {copied ? t.share.copied : t.share.copy}
+                </button>
+              </span>
+            </>
+          ) : (
+            <p>{t.share.intro}</p>
+          )}
+          <p className="warn">{t.share.warn}</p>
+          {!url && (
+            <button
+              type="button"
+              className="btn blue"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void onCreate().finally(() => setBusy(false));
+              }}
+            >
+              {busy ? t.share.creating : t.share.create}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -295,6 +295,7 @@ function AddCard({ onAdd }: { onAdd: (title: string) => void }) {
       <textarea
         ref={field}
         value={title}
+        maxLength={500}
         rows={2}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
@@ -337,7 +338,7 @@ function AddList({ onAdd }: { onAdd: (title: string) => void }) {
         setEditing(false);
       }}
     >
-      <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} placeholder={t.board.listPlaceholder} aria-label={t.board.newList} />
+      <input autoFocus maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} placeholder={t.board.listPlaceholder} aria-label={t.board.newList} />
       <span className="composer-actions">
         <button className="btn blue">{t.board.addListButton}</button>
         <button type="button" className="btn plain" onClick={() => setEditing(false)}>

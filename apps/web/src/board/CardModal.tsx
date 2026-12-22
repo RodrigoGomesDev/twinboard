@@ -1,5 +1,5 @@
 import type { BoardView, CardView } from '@twinboard/crdt';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLang } from '../i18n.ts';
 import { MEMBERS, member } from '../members.ts';
 import { Avatar } from '../ui.tsx';
@@ -19,11 +19,22 @@ interface Props {
   readonly authorName: (replica: string) => string;
 }
 
+/** Text being typed over a value that another screen may change: follows the value until the person edits it. */
+function useDraft(value: string) {
+  const [base, setBase] = useState(value);
+  const [draft, setDraft] = useState(value);
+  if (base !== value) {
+    setBase(value);
+    if (draft === base) setDraft(value);
+  }
+  return [draft, setDraft] as const;
+}
+
 /** The card editor, a dialog over the board like Trello's card back. Every change is one op, applied right away. */
 export function CardModal({ card, view, where, onAction, onClose, authorName }: Props) {
   const { t } = useLang();
-  const [title, setTitle] = useState(card.title);
-  const [description, setDescription] = useState(card.description);
+  const [title, setTitle] = useDraft(card.title);
+  const [description, setDescription] = useDraft(card.description);
   const [note, setNote] = useState('');
   const dialog = useRef<HTMLDivElement>(null);
   const editable = onAction !== undefined;
@@ -31,16 +42,18 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
   const column = view.columns.find((c) => c.cards.some((x) => x.id === card.id));
   const set = (field: 'title' | 'points' | 'type' | 'assignee' | 'description', value: string | number | null) => onAction?.({ type: 'set', card: card.id, field, value });
 
+  // Once per opened card: a change arriving from another screen must not move the focus while someone types.
+  const close = useEffectEvent(onClose);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     dialog.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
       previous?.focus();
     };
-  }, [onClose]);
+  }, []);
 
   const saveTitle = () => {
     if (title.trim() && title.trim() !== card.title) set('title', title.trim());
@@ -57,6 +70,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
         <header className="modal-head">
           <input
             className="modal-title"
+            maxLength={500}
             value={title}
             disabled={!editable}
             onChange={(e) => setTitle(e.target.value)}
@@ -120,6 +134,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
               <h4>{t.card.description}</h4>
               <textarea
                 className="description"
+                maxLength={8000}
                 value={description}
                 disabled={!editable}
                 rows={4}
@@ -141,7 +156,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
                     setNote('');
                   }}
                 >
-                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.card.commentPlaceholder} aria-label={t.card.comment} />
+                  <input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder={t.card.commentPlaceholder} aria-label={t.card.comment} />
                   <button className="btn blue" disabled={!note.trim()}>
                     {t.card.save}
                   </button>

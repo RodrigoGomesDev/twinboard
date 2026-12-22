@@ -93,6 +93,26 @@ button { cursor: pointer; }
 .replay .result.won { color: #1f845a; font-weight: 600; }
 .replay .result.lost { color: var(--danger); font-weight: 600; }
 
+.live { display: inline-flex; align-items: center; gap: 7px; border-radius: 16px; padding: 4px 12px; background: var(--night); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.live.off .dot, .live.full .dot, .live.connecting .dot { background: var(--c-yellow); }
+.live.on .dot { animation: pulse 2s ease-out infinite; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 #4bce9799; } 70%, to { box-shadow: 0 0 0 7px #4bce9700; } }
+@media (prefers-reduced-motion: reduce) { .live.on .dot { animation: none; } }
+.board-page.center .btn { margin-top: 14px; }
+.board-page.center p { margin: 0; max-width: 420px; padding: 0 20px; text-align: center; }
+
+.share { width: min(420px, 100%); }
+.share::before { content: ''; display: block; height: 8px; background: linear-gradient(90deg, var(--pink) 0 50%, var(--teal) 50% 100%); }
+.share-body { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 12px; }
+.share-body h2 { margin: 0; font-size: 20px; padding-right: 36px; }
+.share-body p { margin: 0; color: var(--ink-2); }
+.share-body .warn { font-size: 13px; color: var(--ink-3); }
+.share-body .btn { align-self: flex-start; }
+.qr { align-self: center; width: min(240px, 100%); padding: 14px; background: #fff; border-radius: var(--radius-list); }
+.qr svg { display: block; width: 100%; height: auto; }
+.share-link { display: flex; gap: 8px; }
+.share-link input { flex: 1; min-width: 0; border: 1px solid var(--field); border-radius: 6px; background: var(--card); padding: 7px 10px; font: 400 12px var(--font-data); }
+
 @media (max-width: 760px) {
   .topbar { gap: 8px; padding: 0 10px; }
   .topbar nav { overflow-x: auto; }
