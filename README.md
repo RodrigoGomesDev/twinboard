@@ -33,6 +33,8 @@ Work in progress: this is milestone 2 of 4; see "What it does not do yet".
 - `packages/crdt`: the CRDT (hybrid logical clock, registers, add-wins labels, order keys, pure fold). No runtime
   dependencies, checked in CI.
 - `apps/sync`: the relay for shared boards, a Cloudflare Worker with one SQLite-backed Durable Object per board.
+  Its rules (routing, origins, pace, caps, expiry) live in `room.ts` with no Cloudflare API, so they have unit tests;
+  `index.ts` only wires them to sockets, SQLite and the alarm.
 - `apps/web`: React + Vite. The board, the two-device view, and the IndexedDB op log.
 
 ## How the merge works
@@ -53,6 +55,11 @@ data has its own rule, and the two-device view explains the one that decided eac
 Convergence is checked with property tests: three replicas make random edits and random partial syncs with a wall
 clock that stands still or jumps back, then every shuffled, duplicated delivery of the ops must produce the same
 SHA-256 state hash.
+
+The relay's rules have their own unit tests: a hello is answered in batches, an op is stored and forwarded once, a
+failed write changes nothing, the 5,000-op cap and malformed or relay-only messages close the socket, look-alike
+origins are turned away, the pace limit cuts the 121st message in 10 seconds, and a board that expired is uploaded
+again by a device that kept it.
 
 Playwright runs in CI against the production build and the real Worker code running locally. Two browser profiles
 share a board, edit it live and with one of them offline, and end equal; two tabs edit at the same time. Also: a new card, a keyboard move and a rename survive a reload; the
