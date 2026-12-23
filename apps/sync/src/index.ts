@@ -1,33 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
-import { batches, createReplica, MAX_MSG_CHARS, parseMsg, SHARED_BOARD } from '@twinboard/crdt';
-import type { Op, RelayMsg, Replica } from '@twinboard/crdt';
+import type { Op, RelayMsg } from '@twinboard/crdt';
+import { MAX_SCREENS, nextExpiry, Pace, Room, route, TOO_FAST } from './room.ts';
 
 export interface Env {
   readonly ROOMS: DurableObjectNamespace<BoardRoom>;
   readonly CONNECTS: RateLimit;
 }
 
-const ORIGINS = /^(https:\/\/rodrigogomesdev\.github\.io|http:\/\/localhost:\d+)$/;
-const MAX_OPS = 5_000;
-const MAX_SCREENS = 20;
-const MSGS_PER_WINDOW = 120;
-const WINDOW_MS = 10_000;
-const DAY = 86_400_000;
-const KEEP_DAYS = 30;
-
-/** Close codes the page understands. */
-const FULL = 4001;
-const TOO_FAST = 4002;
-const BAD_MESSAGE = 4003;
-
-/**
- * One board. It is a copy like any other: it stores the ops it receives and answers a hello with the missing ones.
- * It never settles a conflict, because every device folds the same ops into the same board.
- */
+/** The socket, storage and alarm side of one board. The rules live in `room.ts`. */
 export class BoardRoom extends DurableObject<Env> {
-  private copy: Replica;
+  private readonly room: Room;
   private hasTable: boolean;
-  private readonly pace = new WeakMap<WebSocket, { since: number; n: number }>();
+  private readonly pace = new WeakMap<WebSocket, Pace>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -37,7 +21,7 @@ export class BoardRoom extends DurableObject<Env> {
     // The table is made on the first write, so opening a link that leads nowhere stores nothing.
     this.hasTable = sql.exec(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ops'`).toArray().length > 0;
     const ops = this.hasTable ? sql.exec<{ body: string }>('SELECT body FROM ops').toArray().map((r) => JSON.parse(r.body) as Op) : [];
-    this.copy = createReplica({ id: 'relay', ops });
+    this.room = new Room(ops, (fresh) => this.store(fresh));
   }
 
   override fetch(): Response {
@@ -48,27 +32,15 @@ export class BoardRoom extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
-    if (!this.keepsPace(ws)) return ws.close(TOO_FAST, 'too many messages');
-    const msg = typeof data === 'string' && data.length <= MAX_MSG_CHARS ? parseMsg(data) : null;
-    if (msg?.t === 'hello') {
-      const vv = this.copy.versionVector();
-      for (const ops of batches(this.copy.missingFor(msg.vv))) send(ws, { t: 'ops', ops, vv });
-      send(ws, { t: 'hello', vv });
-      this.tellScreens();
-    } else if (msg?.t === 'ops') {
-      const fresh = msg.ops.filter((op) => !this.copy.has(op.id));
-      if (this.copy.ops().length + fresh.length > MAX_OPS) return ws.close(FULL, 'board is full');
-      if (fresh.length > 0) {
-        this.store(fresh);
-        this.copy.receive(fresh);
-        const vv = this.copy.versionVector();
-        for (const peer of this.ctx.getWebSockets()) if (peer !== ws) send(peer, { t: 'ops', ops: fresh, vv });
-        await this.keepAlive();
-      }
-      send(ws, { t: 'ack', vv: this.copy.versionVector() });
-    } else {
-      ws.close(BAD_MESSAGE, 'not a twinboard message');
-    }
+    let pace = this.pace.get(ws);
+    if (!pace) this.pace.set(ws, (pace = new Pace()));
+    if (!pace.allows(Date.now())) return ws.close(TOO_FAST, 'too many messages');
+    const out = this.room.receive(data);
+    for (const peer of this.ctx.getWebSockets()) if (peer !== ws) for (const msg of out.others) send(peer, msg);
+    if (out.edited) await this.keepAlive();
+    for (const msg of out.reply) send(ws, msg);
+    if (out.close) return ws.close(out.close.code, out.close.reason);
+    if (out.screens) this.tellScreens();
   }
 
   override webSocketClose(ws: WebSocket): void {
@@ -84,7 +56,7 @@ export class BoardRoom extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) ws.close(1001, 'expired');
     await this.ctx.storage.deleteAll();
     this.hasTable = false;
-    this.copy = createReplica({ id: 'relay' });
+    this.room.forget();
   }
 
   private store(ops: readonly Op[]): void {
@@ -98,17 +70,8 @@ export class BoardRoom extends DurableObject<Env> {
 
   /** Pushes the expiry date forward, at most once a day so it costs no write per edit. */
   private async keepAlive(): Promise<void> {
-    const at = await this.ctx.storage.getAlarm();
-    const now = Date.now();
-    if (at === null || at < now + (KEEP_DAYS - 1) * DAY) await this.ctx.storage.setAlarm(now + KEEP_DAYS * DAY);
-  }
-
-  private keepsPace(ws: WebSocket): boolean {
-    const now = Date.now();
-    let p = this.pace.get(ws);
-    if (!p || now - p.since > WINDOW_MS) this.pace.set(ws, (p = { since: now, n: 0 }));
-    p.n += 1;
-    return p.n <= MSGS_PER_WINDOW;
+    const at = nextExpiry(await this.ctx.storage.getAlarm(), Date.now());
+    if (at !== null) await this.ctx.storage.setAlarm(at);
   }
 
   private tellScreens(leaving?: WebSocket): void {
@@ -127,14 +90,11 @@ function send(ws: WebSocket, msg: RelayMsg): void {
 
 export default {
   async fetch(request, env): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (pathname === '/health') return Response.json({ ok: true });
-    const board = /^\/b\/([\w-]+)$/.exec(pathname)?.[1];
-    if (!board || !SHARED_BOARD.test(board)) return new Response('not found', { status: 404 });
-    if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected a WebSocket', { status: 426 });
-    if (!ORIGINS.test(request.headers.get('Origin') ?? '')) return new Response('forbidden', { status: 403 });
+    const r = route(request.url, request.headers);
+    if ('health' in r) return Response.json({ ok: true });
+    if ('status' in r) return new Response(r.body, { status: r.status });
     const { success } = await env.CONNECTS.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' });
     if (!success) return new Response('slow down', { status: 429 });
-    return env.ROOMS.get(env.ROOMS.idFromName(board)).fetch(request);
+    return env.ROOMS.get(env.ROOMS.idFromName(r.board)).fetch(request);
   },
 } satisfies ExportedHandler<Env>;
