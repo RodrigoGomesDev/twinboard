@@ -76,7 +76,10 @@ export interface Outcome {
 export class Room {
   private copy: Replica;
 
-  /** `persist` writes new ops to storage; it runs before the copy takes them, so a failed write changes nothing. */
+  /**
+   * `persist` writes new ops to storage; it runs before the copy takes them, so a failed write changes nothing and the
+   * device is told to come back and send them again.
+   */
   constructor(
     ops: Iterable<Op>,
     private readonly persist: (ops: readonly Op[]) => void,
@@ -100,7 +103,11 @@ export class Room {
       const fresh = msg.ops.filter((op) => !this.copy.has(op.id));
       if (this.size + fresh.length > MAX_OPS) return { reply: [], others: [], close: { code: CLOSE.full, reason: 'board is full' } };
       if (fresh.length === 0) return { reply: [{ t: 'ack', vv: this.copy.versionVector() }], others: [] };
-      this.persist(fresh);
+      try {
+        this.persist(fresh);
+      } catch {
+        return { reply: [], others: [], close: { code: CLOSE.notSaved, reason: 'could not save, send again' } };
+      }
       this.copy.receive(fresh);
       const vv = this.copy.versionVector();
       return { reply: [{ t: 'ack', vv }], others: [{ t: 'ops', ops: fresh, vv }], edited: true };

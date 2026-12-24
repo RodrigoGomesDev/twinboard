@@ -60,6 +60,6 @@ describe('relay close codes', () => {
 
   it('stop the page only for a full board', () => {
     expect(reconnects(CLOSE.full)).toBe(false);
-    for (const code of [CLOSE.tooFast, CLOSE.badMessage, 1000, 1001, 1006, 1011]) expect(reconnects(code), String(code)).toBe(true);
+    for (const code of [CLOSE.tooFast, CLOSE.badMessage, CLOSE.notSaved, 1000, 1001, 1006, 1011]) expect(reconnects(code), String(code)).toBe(true);
   });
 });

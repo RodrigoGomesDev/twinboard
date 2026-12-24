@@ -30,6 +30,8 @@ export const CLOSE = {
   tooFast: 4002,
   /** The message was not a valid device message. */
   badMessage: 4003,
+  /** The relay could not save the ops just sent; nothing of them was kept, so sending them again is safe. */
+  notSaved: 4004,
 } as const;
 
 /** Whether the page should connect again after the relay closed its socket with `code`. */
