@@ -33,6 +33,14 @@ export function route(url: string, headers: { get(name: string): string | null }
   return { board };
 }
 
+/**
+ * Whether a board with `screens` open connections takes one more. The count comes from the socket layer, which
+ * includes sockets still closing, so a cap that is briefly too strict is the worst case, never one too loose.
+ */
+export function seat(screens: number): { readonly status: number; readonly body: string } | null {
+  return screens < MAX_SCREENS ? null : { status: 429, body: 'too many screens' };
+}
+
 /** Messages per connection in a fixed window. A device that sends more is cut off. */
 export class Pace {
   private since = Number.NEGATIVE_INFINITY;

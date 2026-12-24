@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY, KEEP_DAYS, MSGS_PER_WINDOW, nextExpiry, Pace, route, WINDOW_MS } from './room.ts';
+import { DAY, KEEP_DAYS, MAX_SCREENS, MSGS_PER_WINDOW, nextExpiry, Pace, route, seat, WINDOW_MS } from './room.ts';
 
 const BOARD = 's-A1b2C3d4E5f6G7h8I9j0kL';
 const RELAY = 'https://twinboard-sync.example.workers.dev';
@@ -47,6 +47,18 @@ describe('relay gate: route', () => {
     const ok = socket('https://rodrigogomesdev.github.io');
     for (const path of ['/', '/b/', '/b/release', `/b/${BOARD}x`, `/b/${BOARD}/ops`, `/x/${BOARD}`, '/health/']) {
       expect(route(`${RELAY}${path}`, ok), path).toEqual({ status: 404, body: 'not found' });
+    }
+  });
+});
+
+describe('relay gate: screens', () => {
+  it(`seats screens until the board has ${MAX_SCREENS}`, () => {
+    for (let n = 0; n < MAX_SCREENS; n++) expect(seat(n), `screen ${n + 1}`).toBeNull();
+  });
+
+  it(`turns away screen ${MAX_SCREENS + 1} and beyond with a 429`, () => {
+    for (const n of [MAX_SCREENS, MAX_SCREENS + 1, 1_000]) {
+      expect(seat(n), `with ${n} open`).toEqual({ status: 429, body: 'too many screens' });
     }
   });
 });

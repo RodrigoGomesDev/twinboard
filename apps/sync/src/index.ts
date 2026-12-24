@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Op, RelayMsg } from '@twinboard/crdt';
-import { MAX_SCREENS, nextExpiry, Pace, Room, route, TOO_FAST } from './room.ts';
+import { nextExpiry, Pace, Room, route, seat, TOO_FAST } from './room.ts';
 
 export interface Env {
   readonly ROOMS: DurableObjectNamespace<BoardRoom>;
@@ -25,7 +25,8 @@ export class BoardRoom extends DurableObject<Env> {
   }
 
   override fetch(): Response {
-    if (this.ctx.getWebSockets().length >= MAX_SCREENS) return new Response('too many screens', { status: 429 });
+    const full = seat(this.ctx.getWebSockets().length);
+    if (full) return new Response(full.body, { status: full.status });
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
     return new Response(null, { status: 101, webSocket: client });
