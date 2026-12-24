@@ -57,9 +57,10 @@ clock that stands still or jumps back, then every shuffled, duplicated delivery 
 SHA-256 state hash.
 
 The relay's rules have their own unit tests: a hello is answered in batches, an op is stored and forwarded once, a
-failed write changes nothing, the 5,000-op cap and malformed or relay-only messages close the socket, look-alike
-origins are turned away, the pace limit cuts the 121st message in 10 seconds, and a board that expired is uploaded
-again by a device that kept it.
+failed write changes nothing and closes the socket with a code the page reconnects on (the same ops are then taken),
+the 5,000-op cap and malformed or relay-only messages close the socket, the 21st screen of a board is turned away,
+look-alike origins are turned away, the pace limit cuts the 121st message in 10 seconds, and a board that expired is
+uploaded again by a device that kept it.
 
 Playwright runs in CI against the production build and the real Worker code running locally. Two browser profiles
 share a board, edit it live and with one of them offline, and end equal; two tabs edit at the same time. Also: a new card, a keyboard move and a rename survive a reload; the
@@ -82,7 +83,9 @@ A shared board has a random id of about 130 bits, and its link is the only key: 
 
 Everything that arrives is validated (`packages/crdt/src/wire.ts`). The relay caps a board at 5,000 operations and 20
 screens, limits the pace per connection, and deletes a board 30 days after its last edit; a device that still has it
-uploads it again when it opens it. It runs on the Workers Free plan. To deploy your own: `npm run deploy -w
+uploads it again when it opens it. When it closes a socket it uses a close code from `CLOSE` in `wire.ts`, shared
+with the page: only "board is full" (4001) is final; after "too fast" (4002), "bad message" (4003), "not saved" (4004)
+or a plain drop the page reconnects with backoff and sends again what was not acked. It runs on the Workers Free plan. To deploy your own: `npm run deploy -w
 @twinboard/sync`, then build the web app with `VITE_SYNC_URL`.
 
 ## How the two-device view works

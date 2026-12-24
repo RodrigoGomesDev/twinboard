@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createReplica, MAX_MSG_CHARS, OPS_PER_MSG, seededScenario, stateHash } from '@twinboard/crdt';
+import { CLOSE, createReplica, MAX_MSG_CHARS, OPS_PER_MSG, reconnects, seededScenario, stateHash } from '@twinboard/crdt';
 import type { Op } from '@twinboard/crdt';
-import { BAD_MESSAGE, FULL, MAX_OPS, Room } from './room.ts';
+import { MAX_OPS, Room } from './room.ts';
 
 const s = seededScenario();
 /** Both copies share the starter board; these are the ops of both, once each, and the ones only copy B made. */
@@ -79,12 +79,32 @@ describe('relay room: ops', () => {
     expect(stored).toEqual([[good]]);
   });
 
-  it('a failed write leaves the room as it was, so the device sends the same ops again', () => {
+  it('a failed write closes the socket with a code the page reconnects on, and leaves the room as it was', () => {
     const r = new Room([], () => {
       throw new Error('disk full');
     });
-    expect(() => r.receive(json({ t: 'ops', ops: s.a }))).toThrow('disk full');
+    const out = r.receive(json({ t: 'ops', ops: s.a }));
+    expect(out).toEqual({ reply: [], others: [], close: { code: CLOSE.notSaved, reason: 'could not save, send again' } });
+    expect(reconnects(CLOSE.notSaved)).toBe(true);
     expect(r.size).toBe(0);
+  });
+
+  it('takes the same ops once the write works again, and forwards them only then', () => {
+    let broken = true;
+    const stored: Op[][] = [];
+    const r = new Room([], (fresh) => {
+      if (broken) throw new Error('disk full');
+      stored.push([...fresh]);
+    });
+    expect(r.receive(json({ t: 'ops', ops: s.a })).others).toEqual([]);
+    broken = false;
+    const hello = r.receive(json({ t: 'hello', vv: createReplica({ id: 'xx', ops: s.a }).versionVector() }));
+    expect(hello.reply).toEqual([{ t: 'hello', vv: {} }]);
+    const again = r.receive(json({ t: 'ops', ops: s.a }));
+    expect(again.close).toBeUndefined();
+    expect(again.edited).toBe(true);
+    expect(again.others[0]?.t === 'ops' && again.others[0].ops).toEqual(s.a);
+    expect(stored).toEqual([s.a]);
   });
 });
 
@@ -95,7 +115,7 @@ describe('relay room: limits', () => {
     expect(r.receive(json({ t: 'ops', ops: all.slice(MAX_OPS - 1, MAX_OPS + 1) }))).toEqual({
       reply: [],
       others: [],
-      close: { code: FULL, reason: 'board is full' },
+      close: { code: CLOSE.full, reason: 'board is full' },
     });
     expect(stored).toEqual([]);
     expect(r.size).toBe(MAX_OPS - 1);
@@ -125,7 +145,7 @@ describe('relay room: limits', () => {
       json({ t: 'hello', vv: {}, pad: 'x'.repeat(MAX_MSG_CHARS) }),
     ];
     for (const data of bad) {
-      expect(r.receive(data).close?.code, typeof data === 'string' ? data.slice(0, 40) : 'binary').toBe(BAD_MESSAGE);
+      expect(r.receive(data).close?.code, typeof data === 'string' ? data.slice(0, 40) : 'binary').toBe(CLOSE.badMessage);
     }
     expect(r.size).toBe(s.a.length);
   });

@@ -1,4 +1,4 @@
-import { batches, createReplica, MAX_MSG_CHARS, parseMsg, SHARED_BOARD } from '@twinboard/crdt';
+import { batches, CLOSE, createReplica, MAX_MSG_CHARS, parseMsg, SHARED_BOARD } from '@twinboard/crdt';
 import type { Op, RelayMsg, Replica } from '@twinboard/crdt';
 
 /**
@@ -13,11 +13,6 @@ export const WINDOW_MS = 10_000;
 export const DAY = 86_400_000;
 export const KEEP_DAYS = 30;
 
-/** Close codes the page understands. */
-export const FULL = 4001;
-export const TOO_FAST = 4002;
-export const BAD_MESSAGE = 4003;
-
 const ORIGINS = /^(https:\/\/rodrigogomesdev\.github\.io|http:\/\/localhost:\d+)$/;
 
 /** What the Worker does with a request before it reaches a board: answer the health check, refuse it, or hand it to `board`. */
@@ -31,6 +26,14 @@ export function route(url: string, headers: { get(name: string): string | null }
   if (headers.get('Upgrade') !== 'websocket') return { status: 426, body: 'expected a WebSocket' };
   if (!ORIGINS.test(headers.get('Origin') ?? '')) return { status: 403, body: 'forbidden' };
   return { board };
+}
+
+/**
+ * Whether a board with `screens` open connections takes one more. The count comes from the socket layer, which
+ * includes sockets still closing, so a cap that is briefly too strict is the worst case, never one too loose.
+ */
+export function seat(screens: number): { readonly status: number; readonly body: string } | null {
+  return screens < MAX_SCREENS ? null : { status: 429, body: 'too many screens' };
 }
 
 /** Messages per connection in a fixed window. A device that sends more is cut off. */
@@ -73,7 +76,10 @@ export interface Outcome {
 export class Room {
   private copy: Replica;
 
-  /** `persist` writes new ops to storage; it runs before the copy takes them, so a failed write changes nothing. */
+  /**
+   * `persist` writes new ops to storage; it runs before the copy takes them, so a failed write changes nothing and the
+   * device is told to come back and send them again.
+   */
   constructor(
     ops: Iterable<Op>,
     private readonly persist: (ops: readonly Op[]) => void,
@@ -95,14 +101,18 @@ export class Room {
     }
     if (msg?.t === 'ops') {
       const fresh = msg.ops.filter((op) => !this.copy.has(op.id));
-      if (this.size + fresh.length > MAX_OPS) return { reply: [], others: [], close: { code: FULL, reason: 'board is full' } };
+      if (this.size + fresh.length > MAX_OPS) return { reply: [], others: [], close: { code: CLOSE.full, reason: 'board is full' } };
       if (fresh.length === 0) return { reply: [{ t: 'ack', vv: this.copy.versionVector() }], others: [] };
-      this.persist(fresh);
+      try {
+        this.persist(fresh);
+      } catch {
+        return { reply: [], others: [], close: { code: CLOSE.notSaved, reason: 'could not save, send again' } };
+      }
       this.copy.receive(fresh);
       const vv = this.copy.versionVector();
       return { reply: [{ t: 'ack', vv }], others: [{ t: 'ops', ops: fresh, vv }], edited: true };
     }
-    return { reply: [], others: [], close: { code: BAD_MESSAGE, reason: 'not a twinboard message' } };
+    return { reply: [], others: [], close: { code: CLOSE.badMessage, reason: 'not a twinboard message' } };
   }
 
   /** The board expired: start over empty. */

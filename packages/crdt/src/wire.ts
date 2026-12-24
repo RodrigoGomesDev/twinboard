@@ -18,6 +18,27 @@ export const MAX_OP_CHARS = 16_000;
 export const OPS_PER_MSG = 30;
 export const MAX_MSG_CHARS = MAX_OP_CHARS * OPS_PER_MSG + 1_000;
 
+/**
+ * Close codes the relay ends a socket with. Only `full` is final: a board at its size limit stays there, so the page
+ * stops and says so. After any other close (or a plain network drop) the page reconnects with backoff, says hello and
+ * sends again whatever the relay did not ack.
+ */
+export const CLOSE = {
+  /** The board reached its size limit. */
+  full: 4001,
+  /** The device sent more messages than the pace limit allows. */
+  tooFast: 4002,
+  /** The message was not a valid device message. */
+  badMessage: 4003,
+  /** The relay could not save the ops just sent; nothing of them was kept, so sending them again is safe. */
+  notSaved: 4004,
+} as const;
+
+/** Whether the page should connect again after the relay closed its socket with `code`. */
+export function reconnects(code: number): boolean {
+  return code !== CLOSE.full;
+}
+
 /** A board anyone with the link can open: "s-" and 22 random characters (about 130 bits), so it cannot be guessed. */
 export const SHARED_BOARD = /^s-[0-9A-Za-z]{22}$/;
 
