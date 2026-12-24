@@ -1,4 +1,4 @@
-import { batches, createReplica, MAX_MSG_CHARS, parseMsg, SHARED_BOARD } from '@twinboard/crdt';
+import { batches, CLOSE, createReplica, MAX_MSG_CHARS, parseMsg, SHARED_BOARD } from '@twinboard/crdt';
 import type { Op, RelayMsg, Replica } from '@twinboard/crdt';
 
 /**
@@ -12,11 +12,6 @@ export const MSGS_PER_WINDOW = 120;
 export const WINDOW_MS = 10_000;
 export const DAY = 86_400_000;
 export const KEEP_DAYS = 30;
-
-/** Close codes the page understands. */
-export const FULL = 4001;
-export const TOO_FAST = 4002;
-export const BAD_MESSAGE = 4003;
 
 const ORIGINS = /^(https:\/\/rodrigogomesdev\.github\.io|http:\/\/localhost:\d+)$/;
 
@@ -103,14 +98,14 @@ export class Room {
     }
     if (msg?.t === 'ops') {
       const fresh = msg.ops.filter((op) => !this.copy.has(op.id));
-      if (this.size + fresh.length > MAX_OPS) return { reply: [], others: [], close: { code: FULL, reason: 'board is full' } };
+      if (this.size + fresh.length > MAX_OPS) return { reply: [], others: [], close: { code: CLOSE.full, reason: 'board is full' } };
       if (fresh.length === 0) return { reply: [{ t: 'ack', vv: this.copy.versionVector() }], others: [] };
       this.persist(fresh);
       this.copy.receive(fresh);
       const vv = this.copy.versionVector();
       return { reply: [{ t: 'ack', vv }], others: [{ t: 'ops', ops: fresh, vv }], edited: true };
     }
-    return { reply: [], others: [], close: { code: BAD_MESSAGE, reason: 'not a twinboard message' } };
+    return { reply: [], others: [], close: { code: CLOSE.badMessage, reason: 'not a twinboard message' } };
   }
 
   /** The board expired: start over empty. */

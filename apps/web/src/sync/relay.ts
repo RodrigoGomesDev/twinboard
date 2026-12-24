@@ -1,4 +1,4 @@
-import { MAX_MSG_CHARS, parseMsg } from '@twinboard/crdt';
+import { MAX_MSG_CHARS, parseMsg, reconnects } from '@twinboard/crdt';
 import type { ClientMsg, RelayMsg } from '@twinboard/crdt';
 
 export const SYNC_URL: string = (import.meta.env.VITE_SYNC_URL as string | undefined) ?? 'wss://twinboard-sync.twinboard-sync.workers.dev';
@@ -6,8 +6,6 @@ export const SYNC_URL: string = (import.meta.env.VITE_SYNC_URL as string | undef
 const PING_MS = 25_000;
 const PONG_MS = 8_000;
 const MAX_WAIT_MS = 30_000;
-/** Close code of the relay for a board that reached its size limit: retrying cannot help. */
-const FULL = 4001;
 
 export interface RelayEvents {
   onOpen(): void;
@@ -58,7 +56,7 @@ export function connectRelay(board: string, on: RelayEvents): RelayLink {
       const msg = parseMsg(e.data);
       if (msg) on.onMessage(msg as RelayMsg);
     };
-    socket.onclose = (e) => drop(e.code === FULL);
+    socket.onclose = (e) => drop(!reconnects(e.code));
   }
 
   /** A socket can look open long after the network under it is gone, so ask and expect an answer. */

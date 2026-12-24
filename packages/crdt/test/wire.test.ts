@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batches, createReplica, isOp, parseMsg, seededScenario, SHARED_BOARD, stateHash } from '../src/index.ts';
+import { batches, CLOSE, createReplica, isOp, parseMsg, reconnects, seededScenario, SHARED_BOARD, stateHash } from '../src/index.ts';
 
 const s = seededScenario();
 const ops = [...s.a, ...s.b];
@@ -48,5 +48,18 @@ describe('wire format', () => {
   it('knows a shared board id', () => {
     expect(SHARED_BOARD.test(`s-${'a'.repeat(22)}`)).toBe(true);
     expect(SHARED_BOARD.test('release')).toBe(false);
+  });
+});
+
+describe('relay close codes', () => {
+  it('are distinct and in the range kept for applications', () => {
+    const codes = Object.values(CLOSE);
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const code of codes) expect(code >= 4000 && code <= 4999, String(code)).toBe(true);
+  });
+
+  it('stop the page only for a full board', () => {
+    expect(reconnects(CLOSE.full)).toBe(false);
+    for (const code of [CLOSE.tooFast, CLOSE.badMessage, 1000, 1001, 1006, 1011]) expect(reconnects(code), String(code)).toBe(true);
   });
 });

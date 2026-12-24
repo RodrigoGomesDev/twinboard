@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
+import { CLOSE } from '@twinboard/crdt';
 import type { Op, RelayMsg } from '@twinboard/crdt';
-import { nextExpiry, Pace, Room, route, seat, TOO_FAST } from './room.ts';
+import { nextExpiry, Pace, Room, route, seat } from './room.ts';
 
 export interface Env {
   readonly ROOMS: DurableObjectNamespace<BoardRoom>;
@@ -35,7 +36,7 @@ export class BoardRoom extends DurableObject<Env> {
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
     let pace = this.pace.get(ws);
     if (!pace) this.pace.set(ws, (pace = new Pace()));
-    if (!pace.allows(Date.now())) return ws.close(TOO_FAST, 'too many messages');
+    if (!pace.allows(Date.now())) return ws.close(CLOSE.tooFast, 'too many messages');
     const out = this.room.receive(data);
     for (const peer of this.ctx.getWebSockets()) if (peer !== ws) for (const msg of out.others) send(peer, msg);
     if (out.edited) await this.keepAlive();
