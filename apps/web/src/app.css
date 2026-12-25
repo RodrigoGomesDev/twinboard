@@ -126,6 +126,9 @@ button { cursor: pointer; }
   .lang button { padding: 4px 5px; }
   .saved { display: none; }
   .search { width: 130px; }
+  /* The Filter button can sit near the right edge on a phone: hang the menu from the whole bar instead. */
+  .filter { position: static; }
+  .filter-menu { left: 10px; right: 10px; width: auto; }
   .tip { left: 12px; right: 12px; width: auto; }
   .sheet { padding: 20px 18px; }
 }
