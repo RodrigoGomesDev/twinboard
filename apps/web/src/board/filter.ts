@@ -1,4 +1,5 @@
 import type { BoardView, CardView, ColumnView } from '@twinboard/crdt';
+import { typeOf } from './colors.ts';
 
 /**
  * Which cards the board shows. A filter only changes the view: it writes no ops, so it never syncs and never touches
@@ -9,19 +10,25 @@ export interface CardFilter {
   /** Member initials; `NOBODY` stands for cards with no member. */
   readonly members: readonly string[];
   readonly labels: readonly string[];
+  /** Card types (task, story, bug, chore). A type the app does not know counts as a chore, as it is drawn. */
+  readonly types: readonly string[];
 }
+
+/** The filter groups a click toggles a value in. */
+export type FilterGroup = 'members' | 'labels' | 'types';
 
 export const NOBODY = 'none';
 
-export const NO_FILTER: CardFilter = { members: [], labels: [] };
+export const NO_FILTER: CardFilter = { members: [], labels: [], types: [] };
 
 export function isActive(filter: CardFilter): boolean {
-  return filter.members.length > 0 || filter.labels.length > 0;
+  return filter.members.length > 0 || filter.labels.length > 0 || filter.types.length > 0;
 }
 
 export function matches(card: CardView, filter: CardFilter): boolean {
   if (filter.members.length > 0 && !filter.members.includes(card.assignee ?? NOBODY)) return false;
   if (filter.labels.length > 0 && !card.labels.some((l) => filter.labels.includes(l))) return false;
+  if (filter.types.length > 0 && !filter.types.includes(typeOf(card.type))) return false;
   return true;
 }
 
@@ -36,7 +43,7 @@ export function labelsInUse(view: BoardView): string[] {
   return [...new Set(view.columns.flatMap((c) => c.cards.flatMap((card) => card.labels)))].sort((a, b) => a.localeCompare(b));
 }
 
-export function toggle(filter: CardFilter, group: keyof CardFilter, value: string): CardFilter {
+export function toggle(filter: CardFilter, group: FilterGroup, value: string): CardFilter {
   const values = filter[group];
   return { ...filter, [group]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] };
 }
@@ -55,16 +62,17 @@ export function fullIndex(all: readonly CardView[], shown: readonly CardView[], 
   return last ? full.findIndex((c) => c.id === last.id) + 1 : full.length;
 }
 
-/** `member=AN&member=none&label=bug`, so a filtered board can be linked to. Unknown keys are ignored. */
+/** `member=AN&member=none&label=bug&type=story`, so a filtered board can be linked to. Unknown keys are ignored. */
 export function parseFilter(query: string): CardFilter {
   const params = new URLSearchParams(query);
   const unique = (values: string[]) => [...new Set(values.filter((v) => v !== ''))];
-  return { members: unique(params.getAll('member')), labels: unique(params.getAll('label')) };
+  return { members: unique(params.getAll('member')), labels: unique(params.getAll('label')), types: unique(params.getAll('type')) };
 }
 
 export function formatFilter(filter: CardFilter): string {
   const params = new URLSearchParams();
   for (const m of filter.members) params.append('member', m);
   for (const l of filter.labels) params.append('label', l);
+  for (const t of filter.types) params.append('type', t);
   return params.toString();
 }

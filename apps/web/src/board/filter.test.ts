@@ -1,6 +1,7 @@
 import { addLabel, boardView, createBoard, createCard, createColumn, createReplica } from '@twinboard/crdt';
 import { describe, expect, it } from 'vitest';
 import { filterView, formatFilter, fullIndex, isActive, labelsInUse, matches, NO_FILTER, NOBODY, parseFilter, toggle } from './filter.ts';
+import type { CardFilter } from './filter.ts';
 
 function board() {
   let t = 1;
@@ -9,18 +10,21 @@ function board() {
   createColumn(r, 'todo', 'To do');
   createColumn(r, 'doing', 'Doing');
   const cards = [
-    ['a', 'todo', 'AN', ['bug']],
-    ['b', 'todo', 'CA', ['ux']],
-    ['c', 'todo', null, ['bug', 'ux']],
-    ['d', 'todo', 'AN', []],
-    ['e', 'doing', 'CA', ['api']],
+    ['a', 'todo', 'AN', ['bug'], 'bug'],
+    ['b', 'todo', 'CA', ['ux'], 'story'],
+    ['c', 'todo', null, ['bug', 'ux'], 'task'],
+    ['d', 'todo', 'AN', [], 'spike'],
+    ['e', 'doing', 'CA', ['api'], 'story'],
   ] as const;
-  for (const [id, column, assignee, labels] of cards) {
-    createCard(r, { id, column, title: id.toUpperCase(), ref: `TB-${id}`, ...(assignee ? { assignee } : {}) });
+  for (const [id, column, assignee, labels, type] of cards) {
+    createCard(r, { id, column, type, title: id.toUpperCase(), ref: `TB-${id}`, ...(assignee ? { assignee } : {}) });
     for (const l of labels) addLabel(r, id, l);
   }
   return boardView(r.state());
 }
+
+/** A filter with only the groups a test cares about. */
+const only = (groups: Partial<CardFilter>): CardFilter => ({ ...NO_FILTER, ...groups });
 
 const ids = (view: ReturnType<typeof board>) => view.columns.map((c) => c.cards.map((card) => card.id).join(''));
 
@@ -33,18 +37,27 @@ describe('card filter', () => {
 
   it('matches any member inside the group, cards with no member included', () => {
     const view = board();
-    expect(ids(filterView(view, { members: ['AN'], labels: [] }))).toEqual(['ad', '']);
-    expect(ids(filterView(view, { members: ['AN', 'CA'], labels: [] }))).toEqual(['abd', 'e']);
-    expect(ids(filterView(view, { members: [NOBODY], labels: [] }))).toEqual(['c', '']);
+    expect(ids(filterView(view, only({ members: ['AN'], labels: [] })))).toEqual(['ad', '']);
+    expect(ids(filterView(view, only({ members: ['AN', 'CA'], labels: [] })))).toEqual(['abd', 'e']);
+    expect(ids(filterView(view, only({ members: [NOBODY], labels: [] })))).toEqual(['c', '']);
   });
 
   it('needs every group to match', () => {
     const view = board();
-    expect(ids(filterView(view, { members: [], labels: ['bug'] }))).toEqual(['ac', '']);
-    expect(ids(filterView(view, { members: ['AN'], labels: ['bug', 'ux'] }))).toEqual(['a', '']);
-    expect(ids(filterView(view, { members: ['CA'], labels: ['bug'] }))).toEqual(['', '']);
+    expect(ids(filterView(view, only({ members: [], labels: ['bug'] })))).toEqual(['ac', '']);
+    expect(ids(filterView(view, only({ members: ['AN'], labels: ['bug', 'ux'] })))).toEqual(['a', '']);
+    expect(ids(filterView(view, only({ members: ['CA'], labels: ['bug'] })))).toEqual(['', '']);
     const c = view.columns[0]!.cards[2]!;
-    expect(matches(c, { members: [NOBODY], labels: ['ux'] })).toBe(true);
+    expect(matches(c, only({ members: [NOBODY], labels: ['ux'] }))).toBe(true);
+  });
+
+  it('filters by card type, an unknown type counting as a chore', () => {
+    const view = board();
+    expect(isActive(only({ types: ['bug'] }))).toBe(true);
+    expect(ids(filterView(view, only({ types: ['story'] })))).toEqual(['b', 'e']);
+    expect(ids(filterView(view, only({ types: ['bug', 'task'] })))).toEqual(['ac', '']);
+    expect(ids(filterView(view, only({ types: ['chore'] })))).toEqual(['d', '']);
+    expect(ids(filterView(view, only({ members: ['CA'], types: ['story'], labels: ['api'] })))).toEqual(['', 'e']);
   });
 
   it('offers only labels on live cards, sorted', () => {
@@ -53,23 +66,25 @@ describe('card filter', () => {
 
   it('toggles a value on and off', () => {
     const on = toggle(NO_FILTER, 'labels', 'bug');
-    expect(on).toEqual({ members: [], labels: ['bug'] });
+    expect(on).toEqual({ members: [], labels: ['bug'], types: [] });
     expect(toggle(on, 'labels', 'bug')).toEqual(NO_FILTER);
-    expect(toggle(on, 'members', 'AN')).toEqual({ members: ['AN'], labels: ['bug'] });
+    expect(toggle(on, 'members', 'AN')).toEqual({ members: ['AN'], labels: ['bug'], types: [] });
+    expect(toggle(on, 'types', 'story')).toEqual({ members: [], labels: ['bug'], types: ['story'] });
   });
 
   it('round-trips through the link', () => {
-    const filter = { members: ['AN', NOBODY], labels: ['needs review', 'a&b'] };
+    const filter = { members: ['AN', NOBODY], labels: ['needs review', 'a&b'], types: ['bug', 'story'] };
     expect(parseFilter(formatFilter(filter))).toEqual(filter);
     expect(formatFilter(NO_FILTER)).toBe('');
-    expect(parseFilter('member=AN&member=AN&label=&x=1')).toEqual({ members: ['AN'], labels: [] });
+    expect(formatFilter(only({ types: ['chore'] }))).toBe('type=chore');
+    expect(parseFilter('member=AN&member=AN&label=&type=&x=1')).toEqual(only({ members: ['AN'] }));
   });
 });
 
 describe('drop position under a filter', () => {
   const view = board();
   const all = view.columns[0]!.cards; // a b c d
-  const shown = filterView(view, { members: [], labels: ['bug'] }).columns[0]!.cards; // a c
+  const shown = filterView(view, only({ members: [], labels: ['bug'] })).columns[0]!.cards; // a c
 
   it('lands right before the visible card it was dropped on', () => {
     expect(fullIndex(all, shown, 'e', 0)).toBe(0);
