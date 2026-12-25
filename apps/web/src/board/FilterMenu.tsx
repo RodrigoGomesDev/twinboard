@@ -3,22 +3,24 @@ import { useEffect, useRef, useState } from 'react';
 import { useLang } from '../i18n.ts';
 import { MEMBERS } from '../members.ts';
 import { Avatar } from '../ui.tsx';
-import { labelColor } from './colors.ts';
+import { labelColor, TYPES } from './colors.ts';
 import { filterView, isActive, labelsInUse, NOBODY, NO_FILTER, toggle } from './filter.ts';
 import type { CardFilter } from './filter.ts';
+import { TypeTile } from './TypeTile.tsx';
 
 const count = (view: BoardView) => view.columns.reduce((sum, c) => sum + c.cards.length, 0);
 
 /**
- * The board bar's filter: the team avatars toggle a member on and off, and the Filter menu adds "no member" and the
- * labels in use. Nothing here writes to the board.
+ * The board bar's filter: the team avatars toggle a member on and off, the Filter menu adds "no member", the labels
+ * in use and the card types, and the search box narrows by words. Nothing here writes to the board.
  */
 export function FilterBar({ view, filter, onChange }: { view: BoardView; filter: CardFilter; onChange: (next: CardFilter) => void }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const active = isActive(filter);
-  const picked = filter.members.length + filter.labels.length;
+  // The search shows itself in its box, so the badge counts only the picks hidden in the menu.
+  const picked = filter.members.length + filter.labels.length + filter.types.length;
   const labels = [...new Set([...labelsInUse(view), ...filter.labels])];
 
   useEffect(() => {
@@ -86,10 +88,31 @@ export function FilterBar({ view, filter, onChange }: { view: BoardView; filter:
                 </label>
               ))}
             </fieldset>
+            <fieldset>
+              <legend>{t.filter.types}</legend>
+              {TYPES.map((type) => (
+                <label key={type}>
+                  <input type="checkbox" checked={filter.types.includes(type)} onChange={() => onChange(toggle(filter, 'types', type))} />
+                  <TypeTile type={type} />
+                  {t.card.types[type]}
+                </label>
+              ))}
+            </fieldset>
             <p className="filter-rule small">{t.filter.rule}</p>
           </div>
         )}
       </div>
+      <input
+        type="search"
+        className="search"
+        value={filter.text}
+        placeholder={t.filter.search}
+        aria-label={t.filter.search}
+        onChange={(e) => onChange({ ...filter, text: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && filter.text !== '') onChange({ ...filter, text: '' });
+        }}
+      />
       {active && (
         <>
           <span className="matching" role="status">
