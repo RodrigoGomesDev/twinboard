@@ -10,9 +10,11 @@ back together, one change at a time, with every clash explained in a sentence.
 
 - **Board** (home): a team board with lists, cards, labels, members and points. Add cards and lists, drag cards
   between lists or move them with the keyboard, open a card to edit it. Every edit is an operation saved in
-  IndexedDB, so it works offline and survives a reload. Filter by member (click the team avatars) or by label (the
-  Filter menu); the filter is part of the link (`#/?member=AN&label=bug`), so a filtered board can be shared, and it
-  only changes what you see, never the board.
+  IndexedDB, so it works offline and survives a reload. Filter by member (click the team avatars), by label or card
+  type (the Filter menu), or by words (the search box looks in the card number, title and description, every word in
+  any order, ignoring case and accents). Any pick inside a group is enough; every group must match. The filter is part
+  of the link (`#/?member=AN&label=bug&type=story&q=login`), so a filtered board can be shared, and it only changes
+  what you see, never the board.
 - **Open on your phone**: puts a copy of the board online and shows a QR code. Scan it, and the laptop and the phone
   show the same board live. Either one can go offline, keep editing and catch up later. Tabs of the same browser
   follow each other too, with no server involved.
@@ -65,7 +67,7 @@ uploaded again by a device that kept it.
 Playwright runs in CI against the production build and the real Worker code running locally. Two browser profiles
 share a board, edit it live and with one of them offline, and end equal; two tabs edit at the same time. Also: a new card, a keyboard move and a rename survive a reload; the
 two devices end with identical boards and the moved card in one list only; the replay page shows equal hashes; the
-language switch is remembered; a filter survives a reload through its link, and a card dropped while some cards are
+language switch is remembered; a filter (members, labels, types and search) survives a reload through its link, and a card dropped while some cards are
 hidden lands next to the cards on screen (a drop position counts the visible cards, then maps to the whole list).
 
 ## How live sync works

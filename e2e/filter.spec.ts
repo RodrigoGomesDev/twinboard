@@ -50,3 +50,51 @@ test('a card dropped under a filter lands next to the cards on screen and stays 
   const order = await list(page, 'To do').locator('.card .ref').allTextContents();
   expect(order).toEqual(['TB-3', 'TB-7', 'TB-14', 'TB-16', 'TB-17']);
 });
+
+test('the Filter menu narrows by card type', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Filter' }).click();
+  // "bug" is both a label and a type, so pick it inside the Types group.
+  const types = page.getByRole('group', { name: 'Filter' }).getByRole('group', { name: 'Types' });
+  await types.getByLabel('story').check();
+  await expect(cards(page)).toHaveCount(3);
+  await types.getByLabel('bug').check();
+  await expect(cards(page)).toHaveCount(4);
+  await expect(page.getByRole('button', { name: /^TB-12 / })).toBeVisible();
+  expect(page.url()).toContain('type=story&type=bug');
+  await expect(page.getByRole('button', { name: /Filter 2/ })).toBeVisible();
+});
+
+test('the search box finds cards by words in any order, and survives a reload', async ({ page }) => {
+  await page.goto('./');
+  const search = page.getByRole('searchbox', { name: 'Search cards' });
+  await search.fill('sso safari');
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^TB-12 / })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '1 of 8 cards' })).toBeVisible();
+  expect(page.url()).toContain('q=sso+safari');
+
+  // Words in the description count too: only TB-15's description talks about focus order.
+  await search.fill('FOCUS order');
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^TB-15 / })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('searchbox', { name: 'Search cards' })).toHaveValue('FOCUS order');
+  await expect(cards(page)).toHaveCount(1);
+
+  await page.getByRole('searchbox', { name: 'Search cards' }).press('Escape');
+  await expect(cards(page)).toHaveCount(8);
+  expect(page.url()).not.toContain('?');
+});
+
+test('the search and the type group combine with the other groups', async ({ page }) => {
+  await page.goto('./#/?type=task&member=RG');
+  await expect(cards(page)).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Search cards' }).fill('node');
+  await expect(cards(page)).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: '0 of 8 cards' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filter' }).click();
+  await expect(cards(page)).toHaveCount(8);
+  await expect(page.getByRole('searchbox', { name: 'Search cards' })).toHaveValue('');
+});

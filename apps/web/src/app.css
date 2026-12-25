@@ -71,6 +71,11 @@ button { cursor: pointer; }
 .filter-menu input { accent-color: var(--teal-deep); margin: 0; }
 .filter-menu .avatar.none { width: 22px; height: 22px; background: none; box-shadow: inset 0 0 0 1.5px var(--ink-4); }
 .filter-rule { margin: 4px 2px 0; color: var(--ink-3); }
+.search { width: 180px; border: 0; border-radius: 6px; padding: 7px 10px; background: var(--glass); color: #fff; font: 500 14px var(--font-ui); }
+.search::placeholder { color: #ffffffb3; }
+.search:hover { background: var(--glass-2); }
+.search:focus { background: #fff; color: var(--night); outline: 2px solid var(--pink); outline-offset: 1px; }
+.search:not(:placeholder-shown) { background: #fff; color: var(--night); }
 .matching { font: 600 12px var(--font-data); color: #fff; background: var(--shade); border-radius: 6px; padding: 4px 8px; }
 .saved { font-size: 13px; color: #ffffffd9; }
 .tip { position: fixed; right: 18px; bottom: 18px; width: 340px; background: var(--night); color: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 10px 30px #0006; z-index: 5; }
@@ -120,6 +125,10 @@ button { cursor: pointer; }
   .net-pill, .source, .logo-word { display: none; }
   .lang button { padding: 4px 5px; }
   .saved { display: none; }
+  .search { width: 130px; }
+  /* The Filter button can sit near the right edge on a phone: hang the menu from the whole bar instead. */
+  .filter { position: static; }
+  .filter-menu { left: 10px; right: 10px; width: auto; }
   .tip { left: 12px; right: 12px; width: auto; }
   .sheet { padding: 20px 18px; }
 }

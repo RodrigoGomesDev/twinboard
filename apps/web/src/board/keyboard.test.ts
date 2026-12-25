@@ -1,7 +1,7 @@
 import { addLabel, boardView, createBoard, createCard, createColumn, createReplica } from '@twinboard/crdt';
 import { describe, expect, it } from 'vitest';
 import { applyAction, nextRef } from './actions.ts';
-import { filterView, fullIndex } from './filter.ts';
+import { filterView, fullIndex, NO_FILTER } from './filter.ts';
 import { describeTarget, nudge, pickUp } from './keyboard.ts';
 
 function setup() {
@@ -56,7 +56,7 @@ describe('keyboard moves', () => {
     addLabel(r, 'd', 'ux');
     addLabel(r, 'c', 'ux');
     const view = boardView(r.state());
-    const shown = filterView(view, { members: [], labels: ['ux'] });
+    const shown = filterView(view, { ...NO_FILTER, labels: ['ux'] });
     // On screen To do shows A and D (B is hidden); pick C up in Doing and drop it between them.
     let target = pickUp(shown, 'c')!;
     target = nudge(shown, target, 'left');
