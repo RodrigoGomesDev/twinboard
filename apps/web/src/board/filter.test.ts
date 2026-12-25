@@ -1,6 +1,6 @@
-import { addLabel, boardView, createBoard, createCard, createColumn, createReplica } from '@twinboard/crdt';
+import { addLabel, boardView, createBoard, createCard, createColumn, createReplica, setCardField } from '@twinboard/crdt';
 import { describe, expect, it } from 'vitest';
-import { filterView, formatFilter, fullIndex, isActive, labelsInUse, matches, NO_FILTER, NOBODY, parseFilter, toggle } from './filter.ts';
+import { filterView, formatFilter, fullIndex, isActive, labelsInUse, matches, matchesText, NO_FILTER, NOBODY, parseFilter, plain, toggle } from './filter.ts';
 import type { CardFilter } from './filter.ts';
 
 function board() {
@@ -20,6 +20,8 @@ function board() {
     createCard(r, { id, column, type, title: id.toUpperCase(), ref: `TB-${id}`, ...(assignee ? { assignee } : {}) });
     for (const l of labels) addLabel(r, id, l);
   }
+  setCardField(r, 'b', 'title', 'Ação de exportar CSV');
+  setCardField(r, 'e', 'description', 'Login fails on Safari after the redirect.');
   return boardView(r.state());
 }
 
@@ -60,23 +62,42 @@ describe('card filter', () => {
     expect(ids(filterView(view, only({ members: ['CA'], types: ['story'], labels: ['api'] })))).toEqual(['', 'e']);
   });
 
+  it('searches the number, title and description, every word in any order', () => {
+    const view = board();
+    expect(ids(filterView(view, only({ text: 'safari login' })))).toEqual(['', 'e']);
+    expect(ids(filterView(view, only({ text: 'TB-C' })))).toEqual(['c', '']);
+    expect(ids(filterView(view, only({ text: 'csv' })))).toEqual(['b', '']);
+    expect(ids(filterView(view, only({ text: 'csv safari' })))).toEqual(['', '']);
+    expect(ids(filterView(view, only({ text: 'csv', members: ['AN'] })))).toEqual(['', '']);
+  });
+
+  it('ignores case and accents, and a blank search filters nothing', () => {
+    const view = board();
+    expect(plain('Ação ÉPICA')).toBe('acao epica');
+    expect(ids(filterView(view, only({ text: 'ACAO' })))).toEqual(['b', '']);
+    expect(ids(filterView(view, only({ text: 'ação' })))).toEqual(['b', '']);
+    expect(isActive(only({ text: '   ' }))).toBe(false);
+    expect(matchesText(view.columns[0]!.cards[0]!, ' \t ')).toBe(true);
+  });
+
   it('offers only labels on live cards, sorted', () => {
     expect(labelsInUse(board())).toEqual(['api', 'bug', 'ux']);
   });
 
   it('toggles a value on and off', () => {
     const on = toggle(NO_FILTER, 'labels', 'bug');
-    expect(on).toEqual({ members: [], labels: ['bug'], types: [] });
+    expect(on).toEqual(only({ labels: ['bug'] }));
     expect(toggle(on, 'labels', 'bug')).toEqual(NO_FILTER);
-    expect(toggle(on, 'members', 'AN')).toEqual({ members: ['AN'], labels: ['bug'], types: [] });
-    expect(toggle(on, 'types', 'story')).toEqual({ members: [], labels: ['bug'], types: ['story'] });
+    expect(toggle(on, 'members', 'AN')).toEqual(only({ members: ['AN'], labels: ['bug'] }));
+    expect(toggle(on, 'types', 'story')).toEqual(only({ labels: ['bug'], types: ['story'] }));
   });
 
   it('round-trips through the link', () => {
-    const filter = { members: ['AN', NOBODY], labels: ['needs review', 'a&b'], types: ['bug', 'story'] };
+    const filter = { members: ['AN', NOBODY], labels: ['needs review', 'a&b'], types: ['bug', 'story'], text: 'login & sso ' };
     expect(parseFilter(formatFilter(filter))).toEqual(filter);
     expect(formatFilter(NO_FILTER)).toBe('');
     expect(formatFilter(only({ types: ['chore'] }))).toBe('type=chore');
+    expect(formatFilter(only({ text: 'safari 17' }))).toBe('q=safari+17');
     expect(parseFilter('member=AN&member=AN&label=&type=&x=1')).toEqual(only({ members: ['AN'] }));
   });
 });
