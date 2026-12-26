@@ -98,3 +98,37 @@ test('the search and the type group combine with the other groups', async ({ pag
   await expect(cards(page)).toHaveCount(8);
   await expect(page.getByRole('searchbox', { name: 'Search cards' })).toHaveValue('');
 });
+
+test('the search marks the matching words on the cards', async ({ page }) => {
+  await page.goto('./#/?q=safari+sso');
+  const card = page.getByRole('button', { name: /^TB-12 / });
+  await expect(card.locator('mark')).toHaveText(['Safari', 'SSO']);
+  // The accessible name stays the plain title.
+  await expect(card).toHaveAccessibleName('TB-12 Login fails on Safari 17 after SSO redirect');
+
+  // A word that is only in the description lights up the description icon instead.
+  await page.getByRole('searchbox', { name: 'Search cards' }).fill('focus order');
+  const keyboard = page.getByRole('button', { name: /^TB-15 / });
+  await expect(keyboard.locator('mark')).toHaveCount(0);
+  await expect(keyboard.locator('.icon.hit')).toHaveAttribute('title', 'The search matches the description');
+});
+
+test('/ jumps to the search box, but not while typing', async ({ page }) => {
+  await page.goto('./');
+  const search = page.getByRole('searchbox', { name: 'Search cards' });
+  await expect(search).toHaveAttribute('aria-keyshortcuts', '/');
+  await page.getByRole('button', { name: /^TB-12 / }).focus();
+  await page.keyboard.press('/');
+  await expect(search).toBeFocused();
+  await page.keyboard.type('safari');
+  await expect(search).toHaveValue('safari');
+  await expect(cards(page)).toHaveCount(1);
+
+  // Inside the card editor a slash is just a slash.
+  await page.getByRole('button', { name: /^TB-12 / }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(search).not.toBeFocused();
+  await expect(search).toHaveValue('safari');
+});
