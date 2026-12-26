@@ -27,6 +27,9 @@
 .c-blue { background: var(--c-blue); }
 .c-purple { background: var(--c-purple); }
 .card .title { overflow-wrap: anywhere; }
+/* Search hits: a pink highlighter stroke, the twin color the board bar already uses for the search box focus. */
+.card mark { background: var(--pink-soft); color: inherit; border-radius: 3px; padding: 0 1px; box-shadow: inset 0 -2px 0 var(--pink); }
+.card-meta .icon.hit { color: var(--pink-deep); background: #ef476f1f; border-radius: 4px; padding: 0 2px; }
 .card-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); min-width: 0; }
 .card-meta .ref { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--font-data); color: var(--ink-3); white-space: nowrap; }
 .type { width: 12px; height: 12px; border-radius: 3px; flex: none; display: inline-flex; align-items: center; justify-content: center; }

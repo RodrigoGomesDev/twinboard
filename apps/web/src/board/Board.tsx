@@ -5,7 +5,7 @@ import { useLang } from '../i18n.ts';
 import { Avatar, CommentIcon, TextIcon } from '../ui.tsx';
 import type { BoardAction } from './actions.ts';
 import { CardModal } from './CardModal.tsx';
-import { filterView, fullIndex, isActive, NO_FILTER } from './filter.ts';
+import { filterView, fullIndex, highlight, isActive, NO_FILTER } from './filter.ts';
 import type { CardFilter } from './filter.ts';
 import { labelColor } from './colors.ts';
 import { describeTarget, nudge, pickUp } from './keyboard.ts';
@@ -134,6 +134,7 @@ export function Board({ view, label, onAction, marks, compact = false, where, au
                   <li key={card.id} data-card={card.id}>
                     <Card
                       card={card}
+                      search={filter.text}
                       mark={marks?.get(card.id)}
                       grabbed={isGrabbed}
                       draggable={editable && !grab}
@@ -196,6 +197,8 @@ const points = (cards: readonly CardView[]) => cards.reduce((sum, c) => sum + (c
 
 interface CardProps {
   readonly card: CardView;
+  /** Words from the search box, marked where they appear on the card. */
+  readonly search?: string;
   readonly mark?: Mark | undefined;
   readonly grabbed?: boolean;
   readonly draggable?: boolean;
@@ -206,9 +209,11 @@ interface CardProps {
   readonly buttonRef: (el: HTMLButtonElement | null) => void;
 }
 
-function Card({ card, mark, grabbed, draggable, onClick, onDragStart, onDragEnd, onKeyDown, buttonRef }: CardProps) {
+function Card({ card, search = '', mark, grabbed, draggable, onClick, onDragStart, onDragEnd, onKeyDown, buttonRef }: CardProps) {
   const { t } = useLang();
   const classes = ['card', mark ? `mark-${mark}` : '', grabbed ? 'grabbed' : ''].filter(Boolean).join(' ');
+  // The description is not on the card, so a hit there lights up its icon instead.
+  const inDescription = highlight(card.description, search).some((p) => p.hit);
   return (
     <button
       ref={buttonRef}
@@ -232,15 +237,17 @@ function Card({ card, mark, grabbed, draggable, onClick, onDragStart, onDragEnd,
             ))}
           </span>
         )}
-        <span className="title">{card.title}</span>
+        <span className="title">
+          <Marked text={card.title} search={search} />
+        </span>
         <span className="card-meta">
           <span className="ref">
             <TypeTile type={card.type} />
-            {card.ref}
+            <Marked text={card.ref} search={search} />
           </span>
           {mark && <span className={`badge badge-${mark}`}>{t.board.marks[mark]}</span>}
           {card.description !== '' && (
-            <span className="icon" title={t.board.hasDescription}>
+            <span className={`icon${inDescription ? ' hit' : ''}`} title={inDescription ? t.board.descriptionMatches : t.board.hasDescription}>
               <TextIcon />
             </span>
           )}
@@ -261,6 +268,11 @@ function Card({ card, mark, grabbed, draggable, onClick, onDragStart, onDragEnd,
       </span>
     </button>
   );
+}
+
+/** Text with the search words wrapped in <mark>. */
+function Marked({ text, search }: { text: string; search: string }) {
+  return highlight(text, search).map((piece, i) => (piece.hit ? <mark key={i}>{piece.text}</mark> : piece.text));
 }
 
 function AddCard({ onAdd }: { onAdd: (title: string) => void }) {

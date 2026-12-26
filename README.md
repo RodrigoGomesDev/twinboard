@@ -12,7 +12,8 @@ back together, one change at a time, with every clash explained in a sentence.
   between lists or move them with the keyboard, open a card to edit it. Every edit is an operation saved in
   IndexedDB, so it works offline and survives a reload. Filter by member (click the team avatars), by label or card
   type (the Filter menu), or by words (the search box looks in the card number, title and description, every word in
-  any order, ignoring case and accents). Any pick inside a group is enough; every group must match. The filter is part
+  any order, ignoring case and accents; the words are marked on the cards, and a hit only in the description lights up
+  its icon; press `/` anywhere on the board to jump to the box). Any pick inside a group is enough; every group must match. The filter is part
   of the link (`#/?member=AN&label=bug&type=story&q=login`), so a filtered board can be shared, and it only changes
   what you see, never the board.
 - **Open on your phone**: puts a copy of the board online and shows a QR code. Scan it, and the laptop and the phone
@@ -68,7 +69,8 @@ Playwright runs in CI against the production build and the real Worker code runn
 share a board, edit it live and with one of them offline, and end equal; two tabs edit at the same time. Also: a new card, a keyboard move and a rename survive a reload; the
 two devices end with identical boards and the moved card in one list only; the replay page shows equal hashes; the
 language switch is remembered; a filter (members, labels, types and search) survives a reload through its link, and a card dropped while some cards are
-hidden lands next to the cards on screen (a drop position counts the visible cards, then maps to the whole list).
+hidden lands next to the cards on screen (a drop position counts the visible cards, then maps to the whole list); the
+search marks its words on the cards, and `/` focuses the search box but not inside the card editor.
 
 ## How live sync works
 

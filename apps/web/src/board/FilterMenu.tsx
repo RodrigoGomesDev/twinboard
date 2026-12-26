@@ -5,6 +5,7 @@ import { MEMBERS } from '../members.ts';
 import { Avatar } from '../ui.tsx';
 import { labelColor, TYPES } from './colors.ts';
 import { filterView, isActive, labelsInUse, NOBODY, NO_FILTER, toggle } from './filter.ts';
+import { focusesSearch } from './keyboard.ts';
 import type { CardFilter } from './filter.ts';
 import { TypeTile } from './TypeTile.tsx';
 
@@ -18,6 +19,7 @@ export function FilterBar({ view, filter, onChange }: { view: BoardView; filter:
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
   const active = isActive(filter);
   // The search shows itself in its box, so the badge counts only the picks hidden in the menu.
   const picked = filter.members.length + filter.labels.length + filter.types.length;
@@ -38,6 +40,19 @@ export function FilterBar({ view, filter, onChange }: { view: BoardView; filter:
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
+
+  useEffect(() => {
+    const slash = (e: KeyboardEvent) => {
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (!focusesSearch({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target }, document.querySelector('[aria-modal="true"]') !== null)) return;
+      e.preventDefault();
+      setOpen(false);
+      searchBox.current?.focus();
+      searchBox.current?.select();
+    };
+    document.addEventListener('keydown', slash);
+    return () => document.removeEventListener('keydown', slash);
+  }, []);
 
   return (
     <>
@@ -102,17 +117,23 @@ export function FilterBar({ view, filter, onChange }: { view: BoardView; filter:
           </div>
         )}
       </div>
-      <input
-        type="search"
-        className="search"
-        value={filter.text}
-        placeholder={t.filter.search}
-        aria-label={t.filter.search}
-        onChange={(e) => onChange({ ...filter, text: e.target.value })}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && filter.text !== '') onChange({ ...filter, text: '' });
-        }}
-      />
+      <span className="search-box">
+        <input
+          ref={searchBox}
+          type="search"
+          className="search"
+          value={filter.text}
+          placeholder={t.filter.search}
+          aria-label={t.filter.search}
+          aria-keyshortcuts="/"
+          title={t.filter.searchKey}
+          onChange={(e) => onChange({ ...filter, text: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && filter.text !== '') onChange({ ...filter, text: '' });
+          }}
+        />
+        <kbd aria-hidden>/</kbd>
+      </span>
       {active && (
         <>
           <span className="matching" role="status">

@@ -76,6 +76,10 @@ button { cursor: pointer; }
 .search:hover { background: var(--glass-2); }
 .search:focus { background: #fff; color: var(--night); outline: 2px solid var(--pink); outline-offset: 1px; }
 .search:not(:placeholder-shown) { background: #fff; color: var(--night); }
+.search-box { position: relative; display: inline-flex; }
+.search-box kbd { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); pointer-events: none; font: 600 11px var(--font-data); color: #fff; border: 1px solid #ffffff80; border-radius: 4px; padding: 0 5px; line-height: 16px; }
+/* The hint only makes sense while the box is empty and waiting. */
+.search:focus + kbd, .search:not(:placeholder-shown) + kbd { display: none; }
 .matching { font: 600 12px var(--font-data); color: #fff; background: var(--shade); border-radius: 6px; padding: 4px 8px; }
 .saved { font-size: 13px; color: #ffffffd9; }
 .tip { position: fixed; right: 18px; bottom: 18px; width: 340px; background: var(--night); color: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 10px 30px #0006; z-index: 5; }

@@ -44,6 +44,50 @@ export function matchesText(card: CardView, text: string): boolean {
   return wanted.every((w) => haystack.includes(w));
 }
 
+/** A run of text, and whether it is part of a word from the search. */
+export interface Piece {
+  readonly text: string;
+  readonly hit: boolean;
+}
+
+/**
+ * Splits `text` into the runs a search word covers and the runs between them, so a card can mark what matched. It
+ * uses the same rule as the search (case and accents ignored), but the pieces keep the text as written: "acao" marks
+ * "Ação". Overlapping and touching hits merge into one run. A blank search gives the whole text as one plain piece.
+ */
+export function highlight(text: string, search: string): Piece[] {
+  const wanted = words(search);
+  if (wanted.length === 0 || text === '') return text === '' ? [] : [{ text, hit: false }];
+  // `plain` can change the length ("ã" is one character, its plain form too, but a decomposed "a" + mark is two), so
+  // build the plain text one character at a time and remember where each plain character came from.
+  const chars = [...text];
+  let flat = '';
+  const from: number[] = [];
+  chars.forEach((ch, i) => {
+    for (const p of plain(ch)) {
+      flat += p;
+      from.push(i);
+    }
+  });
+  const hit = new Array<boolean>(chars.length).fill(false);
+  for (const w of wanted) {
+    for (let at = flat.indexOf(w); at >= 0; at = flat.indexOf(w, at + 1)) {
+      for (let k = at; k < at + w.length; k++) hit[from[k]!] = true;
+    }
+  }
+  // A combining mark has no plain form of its own: it follows the letter before it.
+  chars.forEach((ch, i) => {
+    if (i > 0 && plain(ch) === '') hit[i] = hit[i - 1]!;
+  });
+  const pieces: Piece[] = [];
+  chars.forEach((ch, i) => {
+    const last = pieces.at(-1);
+    if (last && last.hit === hit[i]) pieces[pieces.length - 1] = { text: last.text + ch, hit: last.hit };
+    else pieces.push({ text: ch, hit: hit[i]! });
+  });
+  return pieces;
+}
+
 export function matches(card: CardView, filter: CardFilter): boolean {
   if (filter.members.length > 0 && !filter.members.includes(card.assignee ?? NOBODY)) return false;
   if (filter.labels.length > 0 && !card.labels.some((l) => filter.labels.includes(l))) return false;
