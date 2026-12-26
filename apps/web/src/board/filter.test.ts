@@ -1,6 +1,6 @@
 import { addLabel, boardView, createBoard, createCard, createColumn, createReplica, setCardField } from '@twinboard/crdt';
 import { describe, expect, it } from 'vitest';
-import { filterView, formatFilter, fullIndex, isActive, labelsInUse, matches, matchesText, NO_FILTER, NOBODY, parseFilter, plain, toggle } from './filter.ts';
+import { filterView, formatFilter, fullIndex, highlight, isActive, labelsInUse, matches, matchesText, NO_FILTER, NOBODY, parseFilter, plain, toggle } from './filter.ts';
 import type { CardFilter } from './filter.ts';
 
 function board() {
@@ -128,5 +128,44 @@ describe('drop position under a filter', () => {
 
   it('is the identity with no filter', () => {
     for (let i = 0; i <= 3; i++) expect(fullIndex(all, all, 'b', i)).toBe(i);
+  });
+});
+
+describe('highlight', () => {
+  const marked = (text: string, search: string) => highlight(text, search).map((p) => (p.hit ? `[${p.text}]` : p.text)).join('');
+
+  it('marks every word of the search, in any order', () => {
+    expect(marked('Login fails on Safari', 'safari login')).toBe('[Login] fails on [Safari]');
+    expect(marked('CSV export, CSV import', 'csv')).toBe('[CSV] export, [CSV] import');
+  });
+
+  it('keeps the text as written while ignoring case and accents', () => {
+    expect(marked('Ação de exportar', 'ACAO')).toBe('[Ação] de exportar');
+    expect(marked('Revisão', 'revisao')).toBe('[Revisão]');
+    // A decomposed "a" + combining tilde stays together with its letter.
+    const decomposed = 'Aça\u0303o'.normalize('NFD');
+    expect(marked(decomposed, 'acao')).toBe(`[${decomposed}]`);
+    expect(marked(decomposed, 'ca')).toBe(`A[${'ça\u0303'.normalize('NFD')}]o`);
+  });
+
+  it('merges overlapping and touching hits into one run', () => {
+    expect(highlight('banana', 'ana nan')).toEqual([
+      { text: 'b', hit: false },
+      { text: 'anana', hit: true },
+    ]);
+    expect(marked('TB-12', 'tb 12')).toBe('[TB]-[12]');
+    expect(marked('abcd', 'ab cd')).toBe('[abcd]');
+  });
+
+  it('gives one plain piece for a blank search or no match, and nothing for empty text', () => {
+    expect(highlight('Fix login', '   ')).toEqual([{ text: 'Fix login', hit: false }]);
+    expect(highlight('Fix login', 'safari')).toEqual([{ text: 'Fix login', hit: false }]);
+    expect(highlight('', 'login')).toEqual([]);
+  });
+
+  it('puts the text back together unchanged', () => {
+    for (const [text, search] of [['Ação ÉPICA de exportar', 'epica acao'], ['a😀b login', 'login b'], ['x', 'x']] as const) {
+      expect(highlight(text, search).map((p) => p.text).join('')).toBe(text);
+    }
   });
 });
