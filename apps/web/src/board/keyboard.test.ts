@@ -2,7 +2,8 @@ import { addLabel, boardView, createBoard, createCard, createColumn, createRepli
 import { describe, expect, it } from 'vitest';
 import { applyAction, nextRef } from './actions.ts';
 import { filterView, fullIndex, NO_FILTER } from './filter.ts';
-import { describeTarget, nudge, pickUp } from './keyboard.ts';
+import { describeTarget, focusesSearch, nudge, pickUp } from './keyboard.ts';
+import type { KeyPress } from './keyboard.ts';
 
 function setup() {
   let t = 1;
@@ -65,5 +66,28 @@ describe('keyboard moves', () => {
     const index = fullIndex(view.columns[0]!.cards, shown.columns[0]!.cards, 'c', target.index);
     applyAction(r, view, { type: 'move', card: 'c', column: target.column, index });
     expect(boardView(r.state()).columns[0]!.cards.map((c) => c.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('the / shortcut', () => {
+  const press = (over: Partial<KeyPress>): KeyPress => ({ key: '/', ctrlKey: false, metaKey: false, altKey: false, target: { tagName: 'BODY' }, ...over });
+
+  it('focuses the search from the board', () => {
+    expect(focusesSearch(press({}), false)).toBe(true);
+    expect(focusesSearch(press({ target: { tagName: 'BUTTON' } }), false)).toBe(true);
+    expect(focusesSearch(press({ target: null }), false)).toBe(true);
+  });
+
+  it('leaves the slash to a field being typed in', () => {
+    for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) expect(focusesSearch(press({ target: { tagName } }), false)).toBe(false);
+    expect(focusesSearch(press({ target: { tagName: 'DIV', isContentEditable: true } }), false)).toBe(false);
+  });
+
+  it('ignores other keys, modifiers and an open dialog', () => {
+    expect(focusesSearch(press({ key: '?' }), false)).toBe(false);
+    expect(focusesSearch(press({ ctrlKey: true }), false)).toBe(false);
+    expect(focusesSearch(press({ metaKey: true }), false)).toBe(false);
+    expect(focusesSearch(press({ altKey: true }), false)).toBe(false);
+    expect(focusesSearch(press({}), true)).toBe(false);
   });
 });

@@ -42,3 +42,25 @@ export function describeTarget(view: BoardView, target: Target, lang: Lang = 'en
   const size = others(view, target.column, target.card).length + 1;
   return DICTS[lang].board.position(column?.title ?? '?', target.index + 1, size);
 }
+
+/** The parts of a keydown that decide whether `/` jumps to the search box. */
+export interface KeyPress {
+  readonly key: string;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly altKey: boolean;
+  /** Where the key went: a field being typed in keeps its `/`. */
+  readonly target: { readonly tagName?: string; readonly isContentEditable?: boolean } | null;
+}
+
+const FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+
+/**
+ * `/` focuses the search box, as on most sites with a search. Not while typing in a field (a card title can have a
+ * slash), not with a modifier (Ctrl+/ and friends belong to the browser), and not behind an open dialog.
+ */
+export function focusesSearch(press: KeyPress, dialogOpen: boolean): boolean {
+  if (press.key !== '/' || press.ctrlKey || press.metaKey || press.altKey || dialogOpen) return false;
+  const target = press.target;
+  return !(target && (FIELDS.has(target.tagName ?? '') || target.isContentEditable === true));
+}
