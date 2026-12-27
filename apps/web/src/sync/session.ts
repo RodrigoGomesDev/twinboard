@@ -1,10 +1,10 @@
-import { batches, boardView, createReplica, isOp, SHARED_BOARD } from '@twinboard/crdt';
+import { batches, boardView, createReplica, fileBoardId, isOp, SHARED_BOARD } from '@twinboard/crdt';
 import type { BoardView, Op, RelayMsg, VersionVector } from '@twinboard/crdt';
 import { applyAction } from '../board/actions.ts';
 import type { BoardAction } from '../board/actions.ts';
 import type { Mark } from '../board/Board.tsx';
 import { seedStarterBoard } from '../starter.ts';
-import { appendOps, claimReplica, clearBoard, loadOps, saveShared } from '../store.ts';
+import { appendOps, claimReplica, clearBoard, loadOps, saveOpened, saveShared } from '../store.ts';
 import { connectRelay } from './relay.ts';
 import type { RelayLink } from './relay.ts';
 
@@ -24,7 +24,7 @@ export interface Snapshot {
   readonly link: LinkState | null;
   /** Cards another screen has just changed. */
   readonly marks: ReadonlyMap<string, Mark>;
-  /** False for a link with nothing behind it, here or on the relay. */
+  /** False for a link with nothing behind it: not here, and not on the relay. */
   readonly empty: boolean;
   /** The copy ids of this browser: who "You" is in the comments. */
   readonly mine: ReadonlySet<string>;
@@ -34,6 +34,8 @@ export interface Session {
   act(action: BoardAction): void;
   /** Every op of the board, for saving it as a file. */
   ops(): readonly Op[];
+  /** Takes the ops of a file of this board. Resolves to how many were new, once they are on disk. */
+  merge(ops: readonly Op[]): Promise<number>;
   /** Copies the board to a new shared one and returns its id. */
   share(): Promise<string>;
   /** Erases the board from this browser; every open tab starts over. */
@@ -59,6 +61,22 @@ export function newSharedId(): string {
   return id;
 }
 
+/** A board that came from a file: it lives only in this browser and never gets the starter cards. */
+export const isFileBoard = (board: string) => board.startsWith('f-');
+
+/**
+ * Stores a file as a board of its own, or adds to the one an earlier file of the same board made. Returns its id.
+ */
+export async function openFileBoard(ops: readonly Op[]): Promise<string> {
+  const id = fileBoardId(ops);
+  await appendOps(id, ops);
+  // A tab that already shows this board picks the new ops up.
+  const tabs = new BroadcastChannel(`twinboard:${id}`);
+  tabs.postMessage({ t: 'ops', ops: [...ops] } satisfies TabMsg);
+  tabs.close();
+  return id;
+}
+
 /**
  * One open board: the copy in memory, its log on disk, the other tabs of this browser and, for a shared board, the
  * relay. An edit is shown at once, then written, and only then sent: a change others have seen is never lost here,
@@ -70,7 +88,7 @@ export async function openSession(board: string, on: SessionEvents): Promise<Ses
   const { replica, mine, release } = await navigator.locks.request(`twinboard:open:${board}`, async () => {
     const claim = await claimReplica(board);
     const copy = createReplica({ id: claim.id, ops: await loadOps(board) });
-    if (!shared && copy.ops().length === 0) {
+    if (!shared && !isFileBoard(board) && copy.ops().length === 0) {
       seedStarterBoard(copy);
       await appendOps(board, copy.ops());
     }
@@ -96,7 +114,7 @@ export async function openSession(board: string, on: SessionEvents): Promise<Ses
       saved,
       link: shared ? { status, waiting: relayVv && replica.missingFor(relayVv).length, screens } : null,
       marks: new Map(marks),
-      empty: shared && replica.ops().length === 0,
+      empty: (shared || isFileBoard(board)) && replica.ops().length === 0,
       mine,
     });
   }
@@ -127,7 +145,8 @@ export async function openSession(board: string, on: SessionEvents): Promise<Ses
 
   function receive(ops: readonly Op[], quiet = false) {
     const { added } = replica.receive(ops);
-    if (added.length === 0) return;
+    const written = added.length === 0 ? Promise.resolve(true) : write(added);
+    if (added.length === 0) return { added, written };
     if (!quiet) {
       const changed = new Map<string, Mark>();
       for (const op of added) if (op.entity === 'card') changed.set(op.target, op.kind === 'create' || changed.get(op.target) === 'new' ? 'new' : 'arrived');
@@ -140,7 +159,7 @@ export async function openSession(board: string, on: SessionEvents): Promise<Ses
       timers.add(timer);
     }
     emit();
-    void write(added);
+    return { added, written };
   }
 
   function fromRelay(msg: RelayMsg) {
@@ -202,6 +221,7 @@ export async function openSession(board: string, on: SessionEvents): Promise<Ses
     if (!navigator.onLine) status = 'off';
     saveShared(board);
   }
+  if (isFileBoard(board) && replica.ops().length > 0) saveOpened(board);
   emit();
 
   return {
@@ -214,6 +234,11 @@ export async function openSession(board: string, on: SessionEvents): Promise<Ses
       });
     },
     ops: () => replica.ops(),
+    async merge(ops) {
+      const { added, written } = receive(ops);
+      if ((await written) && added.length > 0 && !closed) tabs.postMessage({ t: 'ops', ops: [...added] } satisfies TabMsg);
+      return added.length;
+    },
     async share() {
       const id = newSharedId();
       await appendOps(id, replica.ops());
