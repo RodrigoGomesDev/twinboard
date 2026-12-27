@@ -4,6 +4,7 @@ import { Board } from './board/Board.tsx';
 import { formatFilter, parseFilter } from './board/filter.ts';
 import type { CardFilter } from './board/filter.ts';
 import { FilterBar } from './board/FilterMenu.tsx';
+import { downloadBoard } from './files.ts';
 import { useLang } from './i18n.ts';
 import type { Dict } from './i18n.ts';
 import { boardHash } from './router.ts';
@@ -107,6 +108,11 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
     }
   }
 
+  function saveFile() {
+    const ops = session.current?.ops();
+    if (ops) downloadBoard({ board, title: view.title, exportedAt: new Date().toISOString() }, ops);
+  }
+
   function closeShare() {
     justShared = null;
     setSharing(false);
@@ -148,7 +154,7 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
         onAction={(action) => session.current?.act(action)}
         filter={filter}
       />
-      {sharing && <ShareDialog url={shared ? `${window.location.origin}${window.location.pathname}${boardHash(board, '')}` : null} onCreate={createLink} onClose={closeShare} />}
+      {sharing && <ShareDialog url={shared ? `${window.location.origin}${window.location.pathname}${boardHash(board, '')}` : null} onCreate={createLink} onSave={saveFile} onClose={closeShare} />}
       {tip && !shared && (
         <aside className="tip" aria-label={t.page.tipLabel}>
           <strong>{t.page.tipTitle}</strong>

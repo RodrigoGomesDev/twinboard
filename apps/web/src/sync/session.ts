@@ -32,6 +32,8 @@ export interface Snapshot {
 
 export interface Session {
   act(action: BoardAction): void;
+  /** Every op of the board, for saving it as a file. */
+  ops(): readonly Op[];
   /** Copies the board to a new shared one and returns its id. */
   share(): Promise<string>;
   /** Erases the board from this browser; every open tab starts over. */
@@ -211,6 +213,7 @@ export async function openSession(board: string, on: SessionEvents): Promise<Ses
         if (ok && !closed) tabs.postMessage({ t: 'ops', ops: [op] } satisfies TabMsg);
       });
     },
+    ops: () => replica.ops(),
     async share() {
       const id = newSharedId();
       await appendOps(id, replica.ops());

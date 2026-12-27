@@ -25,11 +25,12 @@ interface Props {
   /** The board's link, or null while it lives only in this browser. */
   readonly url: string | null;
   readonly onCreate: () => Promise<void>;
+  readonly onSave: () => void;
   readonly onClose: () => void;
 }
 
 /** Puts the board online, then shows the link as a QR code for a phone camera. */
-export function ShareDialog({ url, onCreate, onClose }: Props) {
+export function ShareDialog({ url, onCreate, onSave, onClose }: Props) {
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -93,6 +94,13 @@ export function ShareDialog({ url, onCreate, onClose }: Props) {
               {busy ? t.share.creating : t.share.create}
             </button>
           )}
+          <section className="share-file" aria-labelledby="share-file-title">
+            <h3 id="share-file-title">{t.share.fileTitle}</h3>
+            <p>{t.share.fileIntro}</p>
+            <button type="button" className="btn" onClick={onSave}>
+              {t.share.save}
+            </button>
+          </section>
         </div>
       </div>
     </div>

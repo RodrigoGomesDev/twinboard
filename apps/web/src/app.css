@@ -119,6 +119,8 @@ button { cursor: pointer; }
 .share-body .btn { align-self: flex-start; }
 .qr { align-self: center; width: min(240px, 100%); padding: 14px; background: #fff; border-radius: var(--radius-list); }
 .qr svg { display: block; width: 100%; height: auto; }
+.share-file { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--field); }
+.share-file h3 { margin: 0; font-size: 15px; }
 .share-link { display: flex; gap: 8px; }
 .share-link input { flex: 1; min-width: 0; border: 1px solid var(--field); border-radius: 6px; background: var(--card); padding: 7px 10px; font: 400 12px var(--font-data); }
 
