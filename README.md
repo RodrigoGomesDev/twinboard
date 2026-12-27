@@ -19,6 +19,10 @@ back together, one change at a time, with every clash explained in a sentence.
 - **Open on your phone**: puts a copy of the board online and shows a QR code. Scan it, and the laptop and the phone
   show the same board live. Either one can go offline, keep editing and catch up later. Tabs of the same browser
   follow each other too, with no server involved.
+- **Carry it as a file** (same dialog): save the whole board as a `.twinboard` file and merge it on another computer,
+  with no server and no network. Merging the same file twice changes nothing. Every browser starts with its own first
+  board, so a file from another board opens beside yours ("Board from file" leads back to it); from then on, passing
+  the file back and forth keeps both copies equal.
 - **Two devices** (`#/two`): the same board on a Laptop and a Phone that went offline and were edited apart, some of
   it on the same cards. Bring both online and step through the ten changes as they cross. The feed says what each
   change did and, for every clash, which one won and why. Both end with the same board. While they are apart you can
@@ -70,7 +74,8 @@ share a board, edit it live and with one of them offline, and end equal; two tab
 two devices end with identical boards and the moved card in one list only; the replay page shows equal hashes; the
 language switch is remembered; a filter (members, labels, types and search) survives a reload through its link, and a card dropped while some cards are
 hidden lands next to the cards on screen (a drop position counts the visible cards, then maps to the whole list); the
-search marks its words on the cards, and `/` focuses the search box but not inside the card editor.
+search marks its words on the cards, and `/` focuses the search box but not inside the card editor. Two browsers with
+separate storage converge by passing a file each way, and a file that is not a board is refused.
 
 ## How live sync works
 
@@ -91,6 +96,15 @@ uploads it again when it opens it. When it closes a socket it uses a close code 
 with the page: only "board is full" (4001) is final; after "too fast" (4002), "bad message" (4003), "not saved" (4004)
 or a plain drop the page reconnects with backoff and sends again what was not acked. It runs on the Workers Free plan. To deploy your own: `npm run deploy -w
 @twinboard/sync`, then build the web app with `VITE_SYNC_URL`.
+
+## Board files
+
+A file is one JSON header (`format`, `version`, `board`, `title`, `exportedAt`) and then one operation per line, the
+same operations the relay carries, so merging is just receiving them. The whole file is checked before anything is
+stored: one bad line, an unknown version, more than 20,000 operations or 20 MB and nothing changes. A file merges
+into the open board when they have operations in common; board ids cannot tell, since every browser calls its first
+board the same. Otherwise it becomes a local board named after the copy that created it, so later files of that
+board land in the same place.
 
 ## How the two-device view works
 
