@@ -1,3 +1,4 @@
+import type { FileProblem, Op } from '@twinboard/crdt';
 import qrcode from 'qrcode-generator';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useLang } from '../i18n.ts';
@@ -21,18 +22,29 @@ function Qr({ text }: { text: string }) {
   );
 }
 
+/** What came of a picked file: merged into this board, refused, or a board of its own. */
+export type FileOutcome =
+  | { readonly kind: 'merged'; readonly added: number }
+  | { readonly kind: 'refused'; readonly problem: FileProblem }
+  | { readonly kind: 'other'; readonly title: string; readonly ops: readonly Op[] };
+
 interface Props {
   /** The board's link, or null while it lives only in this browser. */
   readonly url: string | null;
   readonly onCreate: () => Promise<void>;
+  readonly onSave: () => void;
+  readonly onMerge: (file: File) => Promise<FileOutcome>;
+  readonly onOpenOther: (ops: readonly Op[]) => Promise<void>;
   readonly onClose: () => void;
 }
 
 /** Puts the board online, then shows the link as a QR code for a phone camera. */
-export function ShareDialog({ url, onCreate, onClose }: Props) {
+export function ShareDialog({ url, onCreate, onSave, onMerge, onOpenOther, onClose }: Props) {
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [outcome, setOutcome] = useState<FileOutcome | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const close = useEffectEvent(onClose);
@@ -55,6 +67,18 @@ export function ShareDialog({ url, onCreate, onClose }: Props) {
     } catch {
       field.current?.select();
     }
+  }
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setOutcome(null);
+    setOutcome(await onMerge(file));
+  }
+
+  function outcomeText(o: FileOutcome): string {
+    if (o.kind === 'refused') return t.share[o.problem];
+    if (o.kind === 'other') return t.share.otherBoard(o.title);
+    return o.added ? t.share.merged(o.added) : t.share.nothingNew;
   }
 
   return (
@@ -93,6 +117,36 @@ export function ShareDialog({ url, onCreate, onClose }: Props) {
               {busy ? t.share.creating : t.share.create}
             </button>
           )}
+          <section className="share-file" aria-labelledby="share-file-title">
+            <h3 id="share-file-title">{t.share.fileTitle}</h3>
+            <p>{t.share.fileIntro}</p>
+            <span className="share-file-actions">
+              <button type="button" className="btn" onClick={onSave}>
+                {t.share.save}
+              </button>
+              <button type="button" className="btn" onClick={() => picker.current?.click()}>
+                {t.share.merge}
+              </button>
+            </span>
+            <input
+              ref={picker}
+              type="file"
+              accept=".twinboard"
+              hidden
+              data-testid="board-file"
+              onChange={(e) => {
+                void pick(e.target.files?.[0]);
+                // Picking the same file again must count as a new pick.
+                e.target.value = '';
+              }}
+            />
+            <p role="status">{outcome && outcomeText(outcome)}</p>
+            {outcome?.kind === 'other' && (
+              <button type="button" className="btn blue" onClick={() => void onOpenOther(outcome.ops)}>
+                {t.share.openOther}
+              </button>
+            )}
+          </section>
         </div>
       </div>
     </div>

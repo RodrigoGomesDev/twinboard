@@ -111,6 +111,17 @@ export function lastShared(): string | null {
   return localStorage.getItem(SHARED_KEY);
 }
 
+const OPENED_KEY = 'twinboard:opened';
+
+/** The last board opened from a file, for the same kind of link back. */
+export function saveOpened(board: string): void {
+  localStorage.setItem(OPENED_KEY, board);
+}
+
+export function lastOpened(): string | null {
+  return localStorage.getItem(OPENED_KEY);
+}
+
 export async function appendOps(board: string, ops: readonly Op[]): Promise<void> {
   if (ops.length === 0) return;
   const db = await open();

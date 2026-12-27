@@ -1,18 +1,23 @@
-import { SHARED_BOARD } from '@twinboard/crdt';
+import { readBoardFile, SHARED_BOARD, sharesHistory } from '@twinboard/crdt';
+import type { Op } from '@twinboard/crdt';
 import { useEffect, useRef, useState } from 'react';
 import { Board } from './board/Board.tsx';
 import { formatFilter, parseFilter } from './board/filter.ts';
 import type { CardFilter } from './board/filter.ts';
 import { FilterBar } from './board/FilterMenu.tsx';
+import { downloadBoard } from './files.ts';
 import { useLang } from './i18n.ts';
 import type { Dict } from './i18n.ts';
 import { boardHash } from './router.ts';
-import { lastShared } from './store.ts';
-import { openSession } from './sync/session.ts';
+import { lastOpened, lastShared } from './store.ts';
+import { isFileBoard, openFileBoard, openSession } from './sync/session.ts';
 import type { LinkState, Session, Snapshot } from './sync/session.ts';
 import { ShareDialog } from './sync/ShareDialog.tsx';
+import type { FileOutcome } from './sync/ShareDialog.tsx';
 
 const TIP_KEY = 'twinboard:tip-offline';
+/** Far above any real board; keeps a wrong pick (a video, say) from being read into memory. */
+const MAX_FILE_BYTES = 20_000_000;
 
 /** The board whose link was just created: its page opens with the QR code on screen. */
 let justShared: string | null = null;
@@ -72,7 +77,7 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
     const status = snap.link?.status;
     return (
       <main className="board-page center">
-        <p role="status">{status === 'on' ? t.share.gone : status === 'connecting' ? t.share.opening : t.share.unreachable}</p>
+        <p role="status">{!snap.link ? t.share.noFileBoard : status === 'on' ? t.share.gone : status === 'connecting' ? t.share.opening : t.share.unreachable}</p>
         {status !== 'connecting' && (
           <a className="btn white" href="#/">
             {t.share.home}
@@ -83,6 +88,8 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
   }
   const { view, link } = snap;
   const back = shared ? null : lastShared();
+  const fromFile = isFileBoard(board);
+  const opened = shared || fromFile ? null : lastOpened();
 
   function setFilter(next: CardFilter) {
     setFilterState(next);
@@ -101,6 +108,31 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
       const id = await session.current?.share();
       if (!id) return;
       justShared = id;
+      window.location.hash = boardHash(id, '');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  function saveFile() {
+    const ops = session.current?.ops();
+    if (ops) downloadBoard({ board, title: view.title, exportedAt: new Date().toISOString() }, ops);
+  }
+
+  async function mergeFile(file: File): Promise<FileOutcome> {
+    if (file.size > MAX_FILE_BYTES) return { kind: 'refused', problem: 'tooBig' };
+    const result = readBoardFile(await file.text());
+    if (!result.ok) return { kind: 'refused', problem: result.problem };
+    const { ops, title } = result.file;
+    const current = session.current;
+    if (!current || !sharesHistory(current.ops(), ops)) return { kind: 'other', title, ops };
+    return { kind: 'merged', added: await current.merge(ops) };
+  }
+
+  async function openOther(ops: readonly Op[]) {
+    try {
+      const id = await openFileBoard(ops);
+      setSharing(false);
       window.location.hash = boardHash(id, '');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -126,14 +158,21 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
         ) : (
           <>
             <span className="saved">{t.page.saved(snap.saved)}</span>
-            <button type="button" className="btn glass" onClick={() => void reset()}>
-              {t.page.startOver}
-            </button>
+            {!fromFile && (
+              <button type="button" className="btn glass" onClick={() => void reset()}>
+                {t.page.startOver}
+              </button>
+            )}
           </>
         )}
         {back && (
           <a className="btn glass" href={boardHash(back, '')}>
             {t.share.back}
+          </a>
+        )}
+        {opened && (
+          <a className="btn glass" href={boardHash(opened, '')}>
+            {t.share.fromFile}
           </a>
         )}
         <button type="button" className="btn white" onClick={() => setSharing(true)}>
@@ -148,8 +187,8 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
         onAction={(action) => session.current?.act(action)}
         filter={filter}
       />
-      {sharing && <ShareDialog url={shared ? `${window.location.origin}${window.location.pathname}${boardHash(board, '')}` : null} onCreate={createLink} onClose={closeShare} />}
-      {tip && !shared && (
+      {sharing && <ShareDialog url={shared ? `${window.location.origin}${window.location.pathname}${boardHash(board, '')}` : null} onCreate={createLink} onSave={saveFile} onMerge={mergeFile} onOpenOther={openOther} onClose={closeShare} />}
+      {tip && !shared && !fromFile && (
         <aside className="tip" aria-label={t.page.tipLabel}>
           <strong>{t.page.tipTitle}</strong>
           <p>{t.page.tipText}</p>
