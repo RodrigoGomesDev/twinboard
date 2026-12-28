@@ -128,6 +128,8 @@ export async function appendOps(board: string, ops: readonly Op[]): Promise<void
   const tx = db.transaction('ops', 'readwrite');
   const store = tx.objectStore('ops');
   for (const op of ops) store.put({ key: `${board}/${op.id}`, board, op } satisfies OpRow);
+  // Without waiting to go idle: the last write of a page may be made while it is being left.
+  tx.commit();
   await done(tx);
 }
 
