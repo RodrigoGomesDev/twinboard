@@ -1,6 +1,6 @@
 import { compareHlc } from './hlc.ts';
 import type { Op } from './op.ts';
-import { isOp } from './wire.ts';
+import { isOp, MAX_SHARED_OPS } from './wire.ts';
 
 /**
  * A board as a file: a header line, then one op per line, all JSON. It is one more transport for the same ops the
@@ -60,6 +60,11 @@ export function readBoardFile(text: string): ReadResult {
 export function sharesHistory(ours: readonly Op[], theirs: readonly Op[]): boolean {
   const ids = new Set(ours.map((op) => op.id));
   return theirs.some((op) => ids.has(op.id));
+}
+
+/** Whether a shared board still holds every operation after it takes `theirs` too. */
+export function fitsShared(ours: readonly Op[], theirs: readonly Op[]): boolean {
+  return new Set([...ours, ...theirs].map((op) => op.id)).size <= MAX_SHARED_OPS;
 }
 
 /**

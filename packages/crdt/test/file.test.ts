@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createReplica, fileBoardId, readBoardFile, seededScenario, sharesHistory, stateHash, writeBoardFile } from '../src/index.ts';
+import { createReplica, fileBoardId, fitsShared, MAX_SHARED_OPS, readBoardFile, seededScenario, sharesHistory, stateHash, writeBoardFile } from '../src/index.ts';
 
 const s = seededScenario();
 const header = { board: 'release', title: 'Release 2.4', exportedAt: '2026-01-02T10:00:00.000Z' };
@@ -51,6 +51,17 @@ describe('board file', () => {
     expect(sharesHistory(made.ops(), other.ops())).toBe(false);
     other.receive(made.ops());
     expect(sharesHistory(made.ops(), other.ops())).toBe(true);
+  });
+
+  it('counts the two logs together, once each, against the shared board limit', () => {
+    const copy = createReplica({ id: 'aa' });
+    for (let i = 0; i <= MAX_SHARED_OPS; i++) copy.apply({ kind: 'set', entity: 'card', target: 'c1', field: 'title', value: `v${i}` });
+    const all = copy.ops();
+    const full = all.slice(0, MAX_SHARED_OPS);
+    expect(fitsShared(full, full)).toBe(true);
+    expect(fitsShared(full.slice(0, 10), full.slice(5))).toBe(true);
+    expect(fitsShared(full, all.slice(-1))).toBe(false);
+    expect(fitsShared(all, [])).toBe(false);
   });
 
   it('gives every later file of a board the same local id', () => {
