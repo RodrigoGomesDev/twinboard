@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const card = (page: Page, ref: string) => page.getByRole('button', { name: new RegExp(`^${ref} `) });
 const list = (page: Page, title: string) => page.locator('.list', { has: page.locator('.list-title', { hasText: new RegExp(`^${title}\\b`) }) });
@@ -30,7 +31,7 @@ async function save(page: Page) {
   return download.path();
 }
 
-async function merge(page: Page, file: string) {
+async function merge(page: Page, file: Parameters<Locator['setInputFiles']>[0]) {
   await page.getByRole('button', { name: 'Open on your phone' }).click();
   await dialog(page).getByTestId('board-file').setInputFiles(file);
 }
@@ -71,6 +72,43 @@ test('two browsers with no server converge by passing a file each way', async ({
   await desk.goto(test.info().project.use.baseURL!);
   await desk.getByRole('link', { name: 'Board from file' }).click();
   await expect(desk.locator('.list .card')).toHaveCount(11);
+});
+
+/** The saved file with `n` more edits of one card, made by a copy that was away for a long time. */
+async function withLongHistory(file: string, n: number) {
+  const text = await readFile(file, 'utf8');
+  const card = text.split('\n').find((line) => line.includes('"entity":"card"'))!;
+  const { target } = JSON.parse(card) as { target: string };
+  const edits = Array.from({ length: n }, (_, i) => {
+    const hlc = { ms: Date.now(), c: i, r: 'zz' };
+    return `${JSON.stringify({ id: `zz:${i + 1}`, replica: 'zz', seq: i + 1, hlc, kind: 'set', entity: 'card', target, field: 'title', value: `Edit ${i}` })}\n`;
+  });
+  return { name: 'long.twinboard', mimeType: 'text/plain', buffer: Buffer.from(text + edits.join('')) };
+}
+
+test('a shared board refuses a file with more history than it can hold, and stays live', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Open on your phone' }).click();
+  await dialog(page).getByRole('button', { name: 'Create the link' }).click();
+  await expect(page.locator('.live.on')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Open on your phone|Show link/ }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog(page).getByRole('button', { name: 'Save as a file' }).click()]);
+  await dialog(page).getByTestId('board-file').setInputFiles(await withLongHistory(await download.path(), 5_000));
+  await expect(dialog(page).getByRole('status')).toHaveText('This file has more history than an online board can hold. Nothing was changed.');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.live.on')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Edit 4999/ })).toHaveCount(0);
+});
+
+test('a board with too long a history is not put online', async ({ page }) => {
+  await page.goto('./');
+  const file = await withLongHistory(await save(page), 5_000);
+  await merge(page, file);
+  await expect(dialog(page).getByRole('status')).toHaveText('5000 changes merged from the file.');
+  await dialog(page).getByRole('button', { name: 'Create the link' }).click();
+  await expect(dialog(page).getByRole('alert')).toHaveText(/more history than an online board can hold/);
+  expect(page.url()).not.toContain('#/b/s-');
 });
 
 test('a file that is not a board is refused', async ({ page }) => {

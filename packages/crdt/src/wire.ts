@@ -14,6 +14,8 @@ export type RelayMsg =
   /** How many screens have the board open right now. */
   | { readonly t: 'screens'; readonly n: number };
 
+/** The most operations one shared board holds. */
+export const MAX_SHARED_OPS = 5_000;
 export const MAX_OP_CHARS = 16_000;
 export const OPS_PER_MSG = 30;
 export const MAX_MSG_CHARS = MAX_OP_CHARS * OPS_PER_MSG + 1_000;
