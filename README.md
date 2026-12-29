@@ -101,7 +101,9 @@ or a plain drop the page reconnects with backoff and sends again what was not ac
 
 A file is one JSON header (`format`, `version`, `board`, `title`, `exportedAt`) and then one operation per line, the
 same operations the relay carries, so merging is just receiving them. The whole file is checked before anything is
-stored: one bad line, an unknown version, more than 20,000 operations or 20 MB and nothing changes. A file merges
+stored: one bad line, an unknown version, more than 20,000 operations or 20 MB and nothing changes. An online
+board holds 5,000 operations, so it refuses a file that would take it past that, and a local board that long
+is not put online. A file merges
 into the open board when they have operations in common; board ids cannot tell, since every browser calls its first
 board the same. Otherwise it becomes a local board named after the copy that created it, so later files of that
 board land in the same place.
