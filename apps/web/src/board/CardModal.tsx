@@ -1,5 +1,5 @@
 import type { BoardView, CardView } from '@twinboard/crdt';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useLang } from '../i18n.ts';
 import { MEMBERS, member } from '../members.ts';
 import { Avatar } from '../ui.tsx';
@@ -56,9 +56,30 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
   }, []);
 
   const saveTitle = () => {
-    if (title.trim() && title.trim() !== card.title) set('title', title.trim());
-    else setTitle(card.title);
+    const next = title.trim();
+    if (next && title !== card.title && next !== card.title) set('title', next);
   };
+  const saveDescription = () => {
+    if (description !== card.description) set('description', description);
+  };
+
+  // Blur is not enough: a dialog being removed (Escape, a click outside, Back) or a page being left never fires it.
+  const flush = useEffectEvent(() => {
+    saveTitle();
+    saveDescription();
+  });
+  // A layout effect, so it runs before BoardPage closes the session.
+  useLayoutEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && flush();
+    const onLeave = () => flush();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('beforeunload', onLeave);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('beforeunload', onLeave);
+      flush();
+    };
+  }, []);
 
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -74,7 +95,10 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
             value={title}
             disabled={!editable}
             onChange={(e) => setTitle(e.target.value)}
-            onBlur={saveTitle}
+            onBlur={() => {
+              saveTitle();
+              if (!title.trim()) setTitle(card.title);
+            }}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             aria-label={t.card.title}
           />
@@ -140,7 +164,7 @@ export function CardModal({ card, view, where, onAction, onClose, authorName }: 
                 rows={4}
                 placeholder={t.card.descriptionPlaceholder}
                 onChange={(e) => setDescription(e.target.value)}
-                onBlur={() => description !== card.description && set('description', description)}
+                onBlur={saveDescription}
                 aria-label={t.card.description}
               />
             </section>
