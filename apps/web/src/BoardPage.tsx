@@ -1,4 +1,4 @@
-import { readBoardFile, SHARED_BOARD, sharesHistory } from '@twinboard/crdt';
+import { fitsShared, readBoardFile, SHARED_BOARD, sharesHistory } from '@twinboard/crdt';
 import type { Op } from '@twinboard/crdt';
 import { useEffect, useRef, useState } from 'react';
 import { Board } from './board/Board.tsx';
@@ -126,6 +126,8 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
     const { ops, title } = result.file;
     const current = session.current;
     if (!current || !sharesHistory(current.ops(), ops)) return { kind: 'other', title, ops };
+    // The relay would store part of it and then stop syncing this board for good.
+    if (shared && !fitsShared(current.ops(), ops)) return { kind: 'refused', problem: 'tooBigOnline' };
     return { kind: 'merged', added: await current.merge(ops) };
   }
 

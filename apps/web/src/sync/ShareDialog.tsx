@@ -25,7 +25,7 @@ function Qr({ text }: { text: string }) {
 /** What came of a picked file: merged into this board, refused, or a board of its own. */
 export type FileOutcome =
   | { readonly kind: 'merged'; readonly added: number }
-  | { readonly kind: 'refused'; readonly problem: FileProblem }
+  | { readonly kind: 'refused'; readonly problem: FileProblem | 'tooBigOnline' }
   | { readonly kind: 'other'; readonly title: string; readonly ops: readonly Op[] };
 
 interface Props {
