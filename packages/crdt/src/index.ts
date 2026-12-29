@@ -15,7 +15,7 @@ export { planReconnect, statesAt } from './merge.ts';
 export type { Side, Transfer } from './merge.ts';
 export { SCENARIO_REPLICAS, seededScenario } from './scenario.ts';
 export type { Scenario } from './scenario.ts';
-export { batches, CLOSE, isOp, MAX_MSG_CHARS, MAX_OP_CHARS, OPS_PER_MSG, parseMsg, reconnects, SHARED_BOARD } from './wire.ts';
+export { batches, CLOSE, isOp, MAX_MSG_CHARS, MAX_OP_CHARS, MAX_SHARED_OPS, OPS_PER_MSG, parseMsg, reconnects, SHARED_BOARD } from './wire.ts';
 export type { ClientMsg, RelayMsg } from './wire.ts';
 export { FILE_VERSION, fileBoardId, MAX_FILE_OPS, readBoardFile, sharesHistory, writeBoardFile } from './file.ts';
 export type { BoardFile, FileHeader, FileProblem, ReadResult } from './file.ts';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CLOSE, createReplica, MAX_MSG_CHARS, OPS_PER_MSG, reconnects, seededScenario, stateHash } from '@twinboard/crdt';
+import { CLOSE, createReplica, MAX_MSG_CHARS, MAX_SHARED_OPS, OPS_PER_MSG, reconnects, seededScenario, stateHash } from '@twinboard/crdt';
 import type { Op } from '@twinboard/crdt';
-import { MAX_OPS, Room } from './room.ts';
+import { Room } from './room.ts';
 
 const s = seededScenario();
 /** Both copies share the starter board; these are the ops of both, once each, and the ones only copy B made. */
@@ -109,23 +109,23 @@ describe('relay room: ops', () => {
 });
 
 describe('relay room: limits', () => {
-  it(`closes a device that would push the board past ${MAX_OPS} ops, and stores nothing of it`, () => {
-    const all = edits(MAX_OPS + 1);
-    const { room: r, stored } = room(all.slice(0, MAX_OPS - 1));
-    expect(r.receive(json({ t: 'ops', ops: all.slice(MAX_OPS - 1, MAX_OPS + 1) }))).toEqual({
+  it(`closes a device that would push the board past ${MAX_SHARED_OPS} ops, and stores nothing of it`, () => {
+    const all = edits(MAX_SHARED_OPS + 1);
+    const { room: r, stored } = room(all.slice(0, MAX_SHARED_OPS - 1));
+    expect(r.receive(json({ t: 'ops', ops: all.slice(MAX_SHARED_OPS - 1, MAX_SHARED_OPS + 1) }))).toEqual({
       reply: [],
       others: [],
       close: { code: CLOSE.full, reason: 'board is full' },
     });
     expect(stored).toEqual([]);
-    expect(r.size).toBe(MAX_OPS - 1);
+    expect(r.size).toBe(MAX_SHARED_OPS - 1);
   });
 
   it('still takes the op that fills the board exactly, and ops it already has', () => {
-    const all = edits(MAX_OPS);
-    const { room: r } = room(all.slice(0, MAX_OPS - 1));
+    const all = edits(MAX_SHARED_OPS);
+    const { room: r } = room(all.slice(0, MAX_SHARED_OPS - 1));
     expect(r.receive(json({ t: 'ops', ops: all.slice(-1) })).close).toBeUndefined();
-    expect(r.size).toBe(MAX_OPS);
+    expect(r.size).toBe(MAX_SHARED_OPS);
     expect(r.receive(json({ t: 'ops', ops: all.slice(-5) })).close).toBeUndefined();
   });
 

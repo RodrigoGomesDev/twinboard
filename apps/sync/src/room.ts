@@ -1,4 +1,4 @@
-import { batches, CLOSE, createReplica, MAX_MSG_CHARS, parseMsg, SHARED_BOARD } from '@twinboard/crdt';
+import { batches, CLOSE, createReplica, MAX_MSG_CHARS, MAX_SHARED_OPS, parseMsg, SHARED_BOARD } from '@twinboard/crdt';
 import type { Op, RelayMsg, Replica } from '@twinboard/crdt';
 
 /**
@@ -6,7 +6,6 @@ import type { Op, RelayMsg, Replica } from '@twinboard/crdt';
  * `index.ts` is the thin part: sockets, SQLite and the alarm.
  */
 
-export const MAX_OPS = 5_000;
 export const MAX_SCREENS = 20;
 export const MSGS_PER_WINDOW = 120;
 export const WINDOW_MS = 10_000;
@@ -101,7 +100,7 @@ export class Room {
     }
     if (msg?.t === 'ops') {
       const fresh = msg.ops.filter((op) => !this.copy.has(op.id));
-      if (this.size + fresh.length > MAX_OPS) return { reply: [], others: [], close: { code: CLOSE.full, reason: 'board is full' } };
+      if (this.size + fresh.length > MAX_SHARED_OPS) return { reply: [], others: [], close: { code: CLOSE.full, reason: 'board is full' } };
       if (fresh.length === 0) return { reply: [{ t: 'ack', vv: this.copy.versionVector() }], others: [] };
       try {
         this.persist(fresh);
