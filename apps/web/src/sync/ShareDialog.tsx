@@ -31,7 +31,7 @@ export type FileOutcome =
 interface Props {
   /** The board's link, or null while it lives only in this browser. */
   readonly url: string | null;
-  readonly onCreate: () => Promise<void>;
+  readonly onCreate: () => Promise<'tooLong' | void>;
   readonly onSave: () => void;
   readonly onMerge: (file: File) => Promise<FileOutcome>;
   readonly onOpenOther: (ops: readonly Op[]) => Promise<void>;
@@ -42,6 +42,7 @@ interface Props {
 export function ShareDialog({ url, onCreate, onSave, onMerge, onOpenOther, onClose }: Props) {
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
+  const [tooLong, setTooLong] = useState(false);
   const [copied, setCopied] = useState(false);
   const [outcome, setOutcome] = useState<FileOutcome | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -111,12 +112,15 @@ export function ShareDialog({ url, onCreate, onSave, onMerge, onOpenOther, onClo
               disabled={busy}
               onClick={() => {
                 setBusy(true);
-                void onCreate().finally(() => setBusy(false));
+                void onCreate()
+                  .then((problem) => setTooLong(problem === 'tooLong'))
+                  .finally(() => setBusy(false));
               }}
             >
               {busy ? t.share.creating : t.share.create}
             </button>
           )}
+          {tooLong && <p role="alert">{t.share.tooLong}</p>}
           <section className="share-file" aria-labelledby="share-file-title">
             <h3 id="share-file-title">{t.share.fileTitle}</h3>
             <p>{t.share.fileIntro}</p>

@@ -103,7 +103,8 @@ export function BoardPage({ board, query }: { board: string; query: string }) {
     setRound((n) => n + 1);
   }
 
-  async function createLink() {
+  async function createLink(): Promise<'tooLong' | void> {
+    if (!fitsShared(session.current?.ops() ?? [], [])) return 'tooLong';
     try {
       const id = await session.current?.share();
       if (!id) return;
